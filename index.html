@@ -80,8 +80,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .embed .stage{border-radius:0;box-shadow:none}
 .embed #levels{border-radius:0;border-width:1px 0 0;padding:12px}
 .embed #levels h2{font-size:22px;margin-bottom:8px}
-.embed .path{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
-.embed .path button{min-height:54px;padding:6px 10px;gap:10px}
+.embed .path{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.embed .path small{display:none}
+.embed .path b{font-size:15px;line-height:1.2}
+.embed .path button{min-height:48px;padding:4px 10px;gap:8px}
 .embed .badge{width:32px;height:32px;font-size:18px}
 .embed #full{display:inline-block;margin-top:10px;color:var(--gold);font-weight:600}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -440,7 +442,7 @@ function player(x, y, ang, r, jersey, helmet, stripe, letter) {
   cx.strokeStyle = '#d9d9d9'; cx.lineWidth = Math.max(1.2, r * 0.1); cx.beginPath(); cx.arc(r * 0.18, 0, r * 0.55, -0.9, 0.9); cx.stroke();
   cx.restore();
   if (letter && r >= 9) {
-    cx.fillStyle = '#13261b'; cx.font = `700 ${Math.round(r * 0.8)}px Barlow, system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillStyle = '#fff'; cx.font = `700 ${Math.round(r * 0.78)}px Barlow, system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.fillText(letter, x, y + 1);
   }
 }
@@ -474,7 +476,7 @@ function draw(now) {
     const [x0, x1, y0, y1] = R.zone;
     cx.fillStyle = 'rgba(255,209,102,.14)'; cx.fillRect(X(x0), Y(y1), (x1 - x0) * K, (y1 - y0) * K);
     cx.setLineDash([8, 6]); cx.strokeStyle = 'rgba(255,209,102,.7)'; cx.lineWidth = 2; cx.strokeRect(X(x0), Y(y1), (x1 - x0) * K, (y1 - y0) * K); cx.setLineDash([]);
-    if (R.phase === 'ready') label('Your zone', X((x0 + x1) / 2), Y(Math.min(y1, yTop - 3) - (y1 > yTop ? 0 : 1.6)), '#ffd166', 14);
+    if (R.phase === 'ready') label('Your zone', X((x0 + x1) / 2), Y(Math.min(y1 + 1.6, yTop - 2)), '#ffd166', 14);
   }
   // route trails
   if (t > 0) {
@@ -554,7 +556,7 @@ function moveDefs(dt, t) {
     if (d.you) {
       if (R.res === 'int') { g = [d.x, d.y - 20]; sp = YS; }
       else if (G.aim) { g = G.aim; sp = YS; }
-      else sp = 4;
+      else sp = 0;
     }
     const dx = g[0] - d.x, dy = g[1] - d.y, L = Math.hypot(dx, dy), st = sp * dt;
     const ox = d.x, oy = d.y;
@@ -565,7 +567,7 @@ function moveDefs(dt, t) {
 }
 function resolve(R) {
   const d = dist([R.you.x, R.you.y], R.catchPt);
-  R.res = d <= 1.6 ? 'int' : d <= 3.2 ? 'pbu' : 'catch';
+  R.res = d <= 1.3 ? "int" : d <= 2.6 ? "pbu" : "catch";
   R.reveal = 1;
   SFX[R.res]();
   if (R.res === 'int') try { navigator.vibrate?.(60); } catch (e) {}
@@ -585,7 +587,7 @@ function step(dt, now) {
   if (R.phase === 'play') {
     let ts = R.speed;
     const near = dist([R.you.x, R.you.y], R.catchPt) < 4.5;
-    if (!RM && near && ((!R.res && R.t > R.tCatch - 0.4) || (R.res === 'int' && R.t < R.tCatch + 0.5))) ts *= 0.3;
+    if (!RM && near && ((!R.res && R.t > R.tCatch - 0.25) || (R.res === "int" && R.t < R.tCatch + 0.3))) ts *= 0.4;
     const d = dt * ts;
     if (G.demo) G.aim = R.t > 0.95 ? [R.catchPt[0] + 0.4, R.catchPt[1] + 0.6] : null;
     R.t += d; moveDefs(d, R.t);
