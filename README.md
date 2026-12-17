@@ -1,26 +1,49 @@
 # Ball Hawk
 
-**Play it:** https://raiyaanlikesbread.tech/ball-hawk/
+**Open it:** https://raiyaanlikesbread.tech/ball-hawk/
 
-An arcade football game where you play a defensive back. A pass play runs on a top-down field. Tap to snap, then drag your red defender to where the ball is going. Get there first and it's a pick, get close and you break it up, and if you're late it's caught.
+A film-room trainer for defensive backs. Pass plays are generated on an all-22 style top-down field. You play one position in a defined coverage, key the right player and commit to the target. Each commit is timed against the quarterback's release and graded.
 
-## Levels
+## Modules
 
-1. **Read the QB**: go where his shoulders point.
-2. **Guard the deep zone**: nobody gets behind you.
-3. **Stop the short pass**: jump the first man into your zone.
-4. **Read the inside man**: if he goes deep, go with him; if he stays short, help on the outside man.
-5. **Don't get fooled**: the quarterback looks you off. Ignore his eyes and follow his shoulders.
-6. **Game day**: everything mixed, at full speed.
+| Module | Position | Coverage | Key | Rule |
+|---|---|---|---|---|
+| QB key: shoulder line | FS | Cover 3, MOF closed | QB shoulders and front foot | Break on the shoulder line as he opens |
+| Cover 3: deep 1/3 corner | LC | Cover 3, spot drop | #1 → #2 | Carry #1 vertical; if he breaks short, sink to the deepest threat in the third |
+| Cover 2: flat corner | LC | Cover 2, hard flat | #2 → #1 | First threat to the flat; with no flat threat, sink under #1 |
+| Quarters: #2 read | LS | Cover 4, pattern match | #2 | #2 vertical past 7 yd: man him; out or under: cap #1 |
+| QB look-off | FS | Cover 3, MOF closed | Shoulders, not eyes | The look-off moves the eyes, not the platform |
+| Mixed: game tempo | – | All of the above | – | – |
 
-Stop 5 of 8 passes to clear a level. Picks score more than breakups, and stops in a row build a combo up to x4. After each play, **Coach talk** gives the real football read: Cover 3, Cover 2, quarters, receiver numbering. Controls: drag or tap to move, arrow keys also work, and Space snaps the ball.
+## Grading
 
-## How it works
+Your commit time is compared with the release (Δt):
 
-Plays aren't scripted. Each one picks a formation, hash and routes at random, then works out where the ball should go from the route geometry. For example, in the deep-zone level it projects every receiver on your side ahead and finds the deepest one inside your zone. A play is thrown out and rerolled if the answer is ambiguous, or if a defender who reads it in time couldn't reach the ball.
+- **Anticipated:** right target, committed at or before the release.
+- **On time:** right target, up to 0.35 s after the release.
+- **Late:** right target, more than 0.35 s after the release.
+- **Wrong key:** committed to the wrong receiver.
 
-Playtesting with a simulated player: moving on the read (about 1 second in) picks off every pass, reacting just before the throw stops most of them, and reacting after the throw gives up most catches.
+After the commit your defender drives on the target at 7.6 yd/s. Separation at the catch decides the result: INT within 1.3 yd, PBU within 2.6 yd, otherwise complete. Every play is generated so that a defender who commits at the key can reach the ball.
 
-`?embed` shows a compact view for iframes. That's the version on raiyaanlikesbread.tech/stuff. The game pauses while it's scrolled out of sight.
+Calibration, from 120 simulated reps per module per strategy:
 
-It's one HTML file with no dependencies and no build step. Open `index.html` in a browser to run it.
+- Commit at the key: picked off every time.
+- Commit at the release: mostly INT or PBU. The QB and look-off modules give up more catches.
+- Commit 0.45 s late: the share of catches rises in every module.
+- Wrong key: about 98% complete.
+
+## Interface
+
+- **Cut-up list** of the session's 10 reps, with personnel, formation, target, grade, Δt and result. Click a rep to review it.
+- **Transport:** play/pause, frame step (0.1 s), jump to start or end, and a scrubber marked with snap, key, release, catch and your commit.
+- **Telestration** after the rep: full route stems with names, the throw line, and your commit point and break.
+- **Breakdown:** target vs. your read, commit time, release time, Δt, separation at the catch, the coaching point and the route tree.
+- **Profile:** read accuracy, anticipation rate and median Δt per module, saved in the browser.
+- **Options:** playback speed (0.5×, 0.75×, 1×) and **Freeze at key**, which pauses on the key frame for untimed teaching reps.
+
+Keys: Space to snap or play, 1 to 9 to commit to a receiver (numbered left to right), ← and → to step frames, Home and End to jump, R to replay, N for the next rep.
+
+`?embed` shows a compact layout for iframes; that's the version on raiyaanlikesbread.tech/stuff.
+
+It's one HTML file with no dependencies and no build step.

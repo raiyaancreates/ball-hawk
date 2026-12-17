@@ -4,146 +4,188 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ball Hawk</title>
-<meta name="claude:search" content="Ball Hawk is an arcade football game where you play a defensive back. A pass play runs on a top-down field and you drag your red defender to where the ball is going, picking it off or breaking it up. Six short levels teach real reads in plain language: watch the quarterback's shoulders, guard a deep or short zone, read the inside receiver, ignore look-offs. Combos, slow-motion picks, stars and a coach-talk button for the football detail.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Saira+Condensed:wght@600;700&display=swap">
+<meta name="claude:search" content="Ball Hawk is a film-room trainer for defensive backs. Procedurally generated pass plays run on an all-22 style top-down field. You play a defined position in Cover 3, Cover 2, Quarters or a middle-of-the-field safety role, key the right player and commit to the target. Your commit is timed against the quarterback's release and graded as anticipated, on time, late or wrong key. Cut-up list, transport controls, frame stepping, scrubber with snap, key, release and catch markers, telestrated routes and a per-module profile of read accuracy and decision timing.">
 <style>
-:root{color-scheme:dark;--bg:#0f2a1c;--panel:#153522;--edge:#285a3e;--ink:#f3f0e6;--mute:#a9c3b2;--acc:#e5383b;--gold:#ffd166;--ok:#7be0a3}
+:root{color-scheme:dark;--bg:#0f1114;--panel:#171a1f;--panel2:#1d2127;--line:#2a2f37;--ink:#e7e9ec;--mute:#8d96a3;--acc:#4cb8ff;--good:#3ecf8e;--warn:#f5b84a;--bad:#ff6363;--def:#e5383b}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.badge,.stats dd,.hud b,.big,.snap b,.rbig{font-family:'Saira Condensed',Barlow,system-ui,sans-serif}
-header,main{max-width:1240px;margin:auto;padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
-header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 28px;padding-top:22px;padding-bottom:14px}
-h1{font-size:clamp(36px,5vw,52px);line-height:1.05;margin:0;font-weight:700}
-.sub{margin:4px 0 0;color:var(--mute);max-width:56ch}
-.stats{display:flex;gap:22px;margin:0}
-.stats div{display:grid}
-.stats dt{color:var(--mute);font-size:14px}
-.stats dd{margin:0;font-size:28px;font-weight:700;line-height:1.1}
-main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding-bottom:40px}
-@media(min-width:980px){main{grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);align-items:start}}
-.playing main{grid-template-columns:minmax(0,1fr);max-width:1000px}
-.playing #levels{display:none}
-.stage{border-radius:14px;overflow:hidden;background:#0b2015;box-shadow:0 18px 44px rgba(0,0,0,.4)}
-.wrap{position:relative}
-canvas{display:block;width:100%;aspect-ratio:16/10;max-height:76vh;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-.playing canvas{touch-action:none}
-@media(max-width:640px){canvas{aspect-ratio:1/1.08}}
-.hud{display:flex;align-items:center;gap:10px 14px;padding:6px 8px 6px 14px;font-size:15px}
-.hud .lv{font-weight:600;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hud b{font-size:22px}
-.combo{color:var(--gold)}
-.dots{display:flex;gap:4px}
-.dots i{width:10px;height:10px;border-radius:50%;background:#2a4d39}
-.dots i.int{background:var(--gold)}.dots i.pbu{background:var(--ok)}.dots i.catch{background:var(--acc)}.dots i.cur{background:var(--ink)}
-@media(max-width:520px){.dots{display:none}}
-.icon{min-height:40px;padding:0 10px;font-size:14px}
-button{font:inherit;font-weight:600;min-height:44px;border-radius:10px;border:1px solid var(--edge);background:#1d4630;color:var(--ink);padding:0 16px;cursor:pointer}
-button:disabled{cursor:default;opacity:.5}
-button.go{background:var(--acc);border-color:var(--acc);color:#fff}
-button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.snap{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:rgba(6,18,11,.45);display:grid;place-content:center;justify-items:center;gap:8px;padding:20px;text-align:center}
-.snap b{font-size:clamp(24px,4.4vw,38px);line-height:1.08;max-width:22ch}
-.snap span{background:var(--acc);border-radius:999px;padding:8px 22px;font-size:18px}
-.snap small{color:var(--gold);font-size:15px;max-width:34ch}
-.res{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(8,22,14,.92);border:1px solid var(--edge);border-radius:12px;padding:12px 14px}
-.rbig{font-size:clamp(26px,4.5vw,36px);line-height:1.05;margin:0 0 4px;font-weight:700}
-.rbig.int{color:var(--gold)}.rbig.pbu{color:var(--ok)}.rbig.catch{color:#ff8a7a}
-.res p{margin:0 0 4px}
-.coach{color:var(--mute);font-size:15px;border-left:3px solid var(--gold);padding-left:10px;margin-top:6px!important}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.card{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:rgba(6,18,11,.86);padding:16px;gap:4px}
-.card h2{font-size:clamp(28px,5vw,40px);margin:0}
-.big{font-size:52px;line-height:1;color:var(--gold);letter-spacing:6px;margin:4px 0}
-.big i{color:#2f5a42;font-style:normal}
-.cta{position:absolute;right:12px;bottom:12px;font-size:20px;min-height:52px;padding:0 26px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
-.cap{position:absolute;left:12px;top:12px;margin:0;padding:4px 10px;border-radius:8px;background:rgba(8,22,14,.8);font-weight:600;font-size:15px}
-.cap:empty{display:none}
-#levels{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px 18px 14px}
-#levels h2{font-size:28px;line-height:1.05;margin:0 0 12px}
-.path{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.path button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 12px;min-height:62px;background:#1a412b}
-.path button:hover:not(:disabled){background:#21503a}
-.path small{display:block;color:var(--mute);font-weight:400;font-size:14px;line-height:1.3}
-.badge{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--acc);color:#fff;font-size:22px;font-weight:700}
-.lock .badge{background:#2a4d39;color:var(--mute)}
-.st{color:var(--gold);font-size:17px;letter-spacing:2px;white-space:nowrap}
-.st i{color:#2f5a42;font-style:normal}
-.fine{color:var(--mute);font-size:14px;margin:12px 0 0}
-.fine button{background:none;border:0;padding:0 4px;color:var(--gold);text-decoration:underline;min-height:44px}
-#full{display:none}
-.embed header,.embed .fine{display:none}
-.embed main{padding:0;gap:12px;max-width:none}
-.embed .stage{border-radius:0;box-shadow:none}
-.embed #levels{border-radius:0;border-width:1px 0 0;padding:12px}
-.embed #levels h2{font-size:22px;margin-bottom:8px}
-.embed .path{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
-.embed .path small{display:none}
-.embed .path b{font-size:15px;line-height:1.2}
-.embed .path button{min-height:48px;padding:4px 10px;gap:8px}
-.embed .badge{width:32px;height:32px;font-size:18px}
-.embed #full{display:inline-block;margin-top:10px;color:var(--gold);font-weight:600}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 Inter,'Segoe UI',system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+button,select{font:inherit;color:var(--ink)}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;min-height:34px;padding:0 12px;cursor:pointer;font-weight:600}
+button:hover:not(:disabled){border-color:#3a414c;background:#232830}
+button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--acc);border-color:var(--acc);color:#04121d}
+button:focus-visible,select:focus-visible,input:focus-visible,tr:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;min-height:34px;padding:0 8px}
+.lab{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.app{display:grid;gap:10px;padding:10px;max-width:1480px;margin:auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "view" "side" "list"}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"top top" "view side" "list side"}}
+@media(min-width:1240px){.app{grid-template-columns:340px minmax(0,1fr) 330px;grid-template-areas:"top top top" "list view side"}}
+.top{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.brand{display:flex;align-items:baseline;gap:8px;margin-right:auto}
+.brand b{font-size:16px;letter-spacing:.12em}
+.brand span{color:var(--mute);font-size:13px}
+.top label{display:flex;align-items:center;gap:6px}
+.chk{cursor:pointer;user-select:none;min-height:34px}
+.chk input{accent-color:var(--acc);width:16px;height:16px}
+#full{display:none;color:var(--acc);font-weight:600;text-decoration:none}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.list{grid-area:list;align-self:start}
+.tw{max-height:560px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:600;color:var(--mute);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 6px;border-bottom:1px solid #22262d;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#1f242b}
+tbody tr.on{background:#1b2a38;box-shadow:inset 3px 0 var(--acc)}
+tbody tr.pend{cursor:default;color:var(--mute)}
+td.num{text-align:right}
+.pill{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.g-ant{background:rgba(62,207,142,.16);color:var(--good)}.g-on{background:rgba(76,184,255,.16);color:var(--acc)}
+.g-late{background:rgba(245,184,74,.16);color:var(--warn)}.g-wrong,.g-none{background:rgba(255,99,99,.16);color:var(--bad)}
+.o-int{color:var(--good)}.o-pbu{color:var(--acc)}.o-comp{color:var(--bad)}
+.view{grid-area:view}
+.vbar{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between;padding:7px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.vbar b{font-weight:600}
+.vwrap{position:relative;background:#0b0d10}
+canvas{display:block;width:100%;aspect-ratio:16/10;max-height:68vh;touch-action:manipulation;user-select:none;cursor:crosshair}
+@media(max-width:640px){canvas{aspect-ratio:1/1.05}}
+.ov{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:rgba(10,12,15,.55);display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;padding:16px}
+.ov:hover:not(:disabled){background:rgba(10,12,15,.45)}
+.ov strong{font-size:20px}
+.ov em{font-style:normal;color:var(--mute);font-weight:400;max-width:44ch}
+.ov kbd,.k{display:inline-block;border:1px solid #3a414c;border-bottom-width:2px;border-radius:4px;padding:0 5px;font:600 11px/16px inherit;color:var(--ink);background:#20252c}
+.freeze{position:absolute;left:10px;top:10px;padding:5px 10px;border-radius:6px;background:rgba(245,184,74,.92);color:#1a1205;font-weight:700;font-size:13px}
+.tp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border-top:1px solid var(--line)}
+.tp button{min-width:36px;padding:0 8px}
+.scrub{position:relative;flex:1 1 220px;padding:26px 0 16px}
+.scrub input{width:100%;accent-color:var(--acc);margin:0}
+.marks{position:absolute;left:8px;right:8px;top:0;height:26px;pointer-events:none}
+.marks i{position:absolute;top:0;transform:translateX(-50%);font:700 9px/12px inherit;letter-spacing:.05em;font-style:normal;color:var(--mute)}
+.marks i{top:12px}.marks i.key{top:0}.marks i.you{top:42px}
+.marks i::after{content:"";position:absolute;left:50%;top:12px;width:1px;height:6px;background:currentColor}.marks i.key::after{height:18px}.marks i.you::after{top:-14px;height:12px}
+.marks i.key{color:var(--warn)}.marks i.rel{color:var(--ink)}.marks i.you{color:var(--def)}
+#tc{width:112px;text-align:right;color:var(--mute);font-size:12px}
+.side{grid-area:side;display:grid;gap:10px;align-content:start}
+.pb{padding:10px 12px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0}
+.kv dt{color:var(--mute)}
+.kv dd{margin:0;font-weight:600}
+.rule{margin:8px 0 0;color:#c4cad3;font-size:13px;border-left:2px solid var(--warn);padding-left:8px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin-top:8px}
+.chips button{display:grid;justify-items:start;text-align:left;min-height:46px;padding:4px 8px;gap:0}
+.chips b{font-size:16px}
+.chips small{color:var(--mute);font-weight:400;font-size:11px}
+.chips .k{position:absolute;margin-left:62px;margin-top:-2px}
+.chips button{position:relative}
+.chips button.pickd{border-color:var(--def);box-shadow:inset 0 0 0 1px var(--def)}
+.chips button.right{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
+.hint{color:var(--mute);font-size:12px;margin:8px 0 0}
+.gr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.gr .pill{font-size:13px;padding:3px 9px}
+.gr b{font-size:18px}
+.met{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px}
+.met div{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.met dt{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.met dd{margin:0;font-weight:700;font-size:15px}
+.cp{margin:0;color:#c4cad3;font-size:13px}
+.rt{margin:8px 0 0;padding:0;list-style:none;font-size:12px;color:var(--mute);columns:2;column-gap:12px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.bar{height:6px;background:#262b33;border-radius:3px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--good)}
+.prof td{padding:6px 6px}.prof th{padding:5px 6px}
+.prof tbody tr{cursor:default}
+.embed .app{padding:0;gap:8px}
+.embed .brand span,.embed .list .tw{max-height:none}
+.embed #full{display:inline}
+.embed .list,.embed #profBox,.embed .hint,.embed .rule{display:none}
+.embed canvas{max-height:none;aspect-ratio:5/4}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>if (/[?&]embed/.test(location.search)) document.documentElement.classList.add('embed');</script>
 </head>
 <body>
-<header>
-  <div>
-    <h1>Ball Hawk</h1>
-    <p class="sub">You're the defensive back. Read the play, drag your player to where the ball is going, and take it away.</p>
-  </div>
-  <dl class="stats">
-    <div><dt>Picks</dt><dd id="picks">0</dd></div>
-    <div><dt>Best score</dt><dd id="best">0</dd></div>
-    <div><dt>Stars</dt><dd id="stars">0/18</dd></div>
-  </dl>
-</header>
-<main>
-  <div class="stage" id="stage">
-    <div class="hud" id="hud" hidden>
-      <span class="lv" id="hlv"></span><span class="dots" id="dots"></span>
-      <span><b id="hsc">0</b> <span class="combo" id="hco"></span></span>
-      <button class="icon" id="mute">Sound on</button><button class="icon" id="quit">Quit</button>
+<div class="app">
+  <header class="top">
+    <div class="brand"><b>BALL HAWK</b><span>Film room · DB reads</span></div>
+    <label><span class="lab">Module</span><select id="mod"></select></label>
+    <label><span class="lab">Speed</span><select id="spd"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1.0×</option></select></label>
+    <label class="chk"><input type="checkbox" id="teach"> Freeze at key</label>
+    <label class="chk"><input type="checkbox" id="tele" checked> Telestration</label>
+    <a id="full" href="./" target="_blank" rel="noopener">Full screen ↗</a>
+  </header>
+
+  <section class="box view" aria-label="Play viewer">
+    <div class="vbar"><b id="vt"></b><span id="vs"></span></div>
+    <div class="vwrap">
+      <canvas id="field" aria-label="All-22 style top-down view. Offense in white at the bottom, defense in dark, your player in red."></canvas>
+      <button class="ov" id="ov"><strong id="ovT"></strong><em id="ovS"></em><span><kbd>Space</kbd> snap</span></button>
+      <div class="freeze" id="frz" hidden>KEY: make your read</div>
     </div>
-    <div class="wrap">
-      <canvas id="field" aria-label="Top-down football field. Offense at the bottom, your red defender among the defense at the top."></canvas>
-      <p class="cap" id="cap"></p>
-      <button class="go cta" id="cta">Play</button>
-      <button class="snap" id="snap" hidden><b id="cueT"></b><span>Tap to snap</span><small id="hint"></small></button>
-      <div class="res" id="res" hidden>
-        <p class="rbig" id="rT"></p>
-        <p id="rWhy"></p>
-        <p class="coach" id="rCoach" hidden></p>
-        <div class="row"><button class="go" id="rNext">Next play</button><button id="rWhyB">Coach talk</button></div>
-      </div>
-      <div class="card" id="fin" hidden>
-        <h2 id="fT"></h2>
-        <p class="big" id="fS"></p>
-        <p id="fL"></p>
-        <div class="row"><button class="go" id="fNext">Next level</button><button id="fAgain">Play again</button><button id="fHome">All levels</button></div>
-      </div>
+    <div class="tp">
+      <button id="tStart" title="To snap (Home)" aria-label="To snap">⏮</button>
+      <button id="tBack" title="Back 0.1 s (←)" aria-label="Back one frame">◀︎</button>
+      <button id="tPlay" title="Play / pause (Space)" aria-label="Play">▶</button>
+      <button id="tFwd" title="Forward 0.1 s (→)" aria-label="Forward one frame">▶︎</button>
+      <button id="tEnd" title="To end (End)" aria-label="To end">⏭</button>
+      <div class="scrub"><div class="marks" id="marks"></div><input type="range" id="scr" min="0" max="1000" value="0" aria-label="Scrub play"></div>
+      <span id="tc">0.00 s</span>
     </div>
-  </div>
-  <section id="levels">
-    <h2>Levels</h2>
-    <ol class="path" id="path"></ol>
-    <a id="full" href="./" target="_blank" rel="noopener">Open full screen</a>
-    <p class="fine">Stop 5 of 8 passes to open the next level. Drag, tap or use the arrow keys to move. <button id="coach">Unlock every level</button></p>
   </section>
-</main>
+
+  <aside class="side">
+    <section class="box" aria-label="Assignment">
+      <div class="ph"><span class="lab">Assignment</span><span id="aCov" class="lab"></span></div>
+      <div class="pb">
+        <dl class="kv"><dt>Position</dt><dd id="aPos"></dd><dt>Zone</dt><dd id="aZone"></dd><dt>Key</dt><dd id="aKey"></dd></dl>
+        <p class="rule" id="aRule"></p>
+      </div>
+    </section>
+    <section class="box" aria-label="Your read" id="readBox">
+      <div class="ph"><span class="lab">Commit to target</span><span class="lab" id="rState"></span></div>
+      <div class="pb">
+        <div class="chips" id="chips"></div>
+        <p class="hint">Click a receiver on the field or press his number. Your commit is timed against the release.</p>
+      </div>
+    </section>
+    <section class="box" aria-label="Breakdown" id="brk" hidden>
+      <div class="ph"><span class="lab">Breakdown</span><span class="lab" id="bN"></span></div>
+      <div class="pb">
+        <div class="gr" id="bG"></div>
+        <dl class="met" id="bM"></dl>
+        <p class="cp" id="bC"></p>
+        <ul class="rt" id="bR"></ul>
+        <div class="row"><button class="pri" id="next">Next rep <span class="k">N</span></button><button id="replay">Replay <span class="k">R</span></button></div>
+      </div>
+    </section>
+    <section class="box" aria-label="Session summary" id="sum" hidden>
+      <div class="ph"><span class="lab">Session complete</span><span class="lab" id="sN"></span></div>
+      <div class="pb">
+        <dl class="met" id="sM"></dl>
+        <div class="row"><button class="pri" id="again">New session</button></div>
+      </div>
+    </section>
+    <section class="box" aria-label="Profile" id="profBox">
+      <div class="ph"><span class="lab">Profile · all sessions</span><button id="reset" style="min-height:26px;font-size:12px">Reset</button></div>
+      <table class="prof"><thead><tr><th>Module</th><th class="num">Reps</th><th>Read</th><th class="num">Antic.</th><th class="num">Med Δt</th></tr></thead><tbody id="prof"></tbody></table>
+    </section>
+  </aside>
+
+  <section class="box list" aria-label="Cut-up">
+    <div class="ph"><span class="lab">Cut-up</span><span class="lab" id="cN"></span></div>
+    <div class="tw"><table><thead><tr><th>#</th><th>Pers</th><th>Target</th><th>Read</th><th class="num">Δt</th><th>Res</th></tr></thead><tbody id="cut"></tbody></table></div>
+  </section>
+</div>
 <script>
 {
 const $ = id => document.getElementById(id);
-const FW = 53.33, MID = FW / 2, HL = 20, HR = FW - 20, SPD = 7, REL = 0.15, YS = 7.6, KEY = 'ballhawk.v2';
+const FW = 53.33, MID = FW / 2, HL = 20, HR = FW - 20, SPD = 7, REL = 0.15, YS = 7.6, KEY = 'ballhawk.film.v1', N_REPS = 10;
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ---------- play engine: routes as [inside, upfield] yards from the receiver's spot ----------
 const ROUTES = {
   go: { p: [[-0.8, 6], [-0.8, 46]], n: 'go' },
   seam: { p: [[0.4, 6], [0.9, 46]], n: 'seam' },
@@ -167,20 +209,6 @@ const POOL = {
   te: ['seam', 'flat', 'drag', 'corner', 'out']
 };
 const KINDS = { 1: [['wide']], 2: [['wide', 'slot'], ['wide', 'te']], 3: [['wide', 'slot', 'slot'], ['wide', 'slot', 'te']] };
-const COACH = {
-  qb: "Coach talk: you're the free safety in the middle of the field. Read the quarterback's shoulders and front foot, not the receivers, and break on them.",
-  c3: 'Coach talk: Cover 3 corner, deep outside third. Carry #1 if he goes vertical; if he breaks short, sink and take the next vertical threat.',
-  c2: 'Coach talk: Cover 2 corner. Re-route #1, then take the first threat to the flat; with no flat threat, sink under #1.',
-  c4: 'Coach talk: quarters safety. Read #2: vertical means you have him man to man; out or under means cap #1.'
-};
-const LV = [
-  { id: 'qb', drill: 'qb', look: 0, speed: 0.75, name: 'Read the QB', job: 'Go where his shoulders point', cue: 'Watch the quarterback. When his shoulders turn, go there.' },
-  { id: 'deep', drill: 'c3', speed: 0.75, name: 'Guard the deep zone', job: 'Nobody gets behind you', cue: 'Stay deeper than every receiver in your zone.' },
-  { id: 'short', drill: 'c2', speed: 0.75, name: 'Stop the short pass', job: 'Jump the first man into your zone', cue: 'Jump the first man into your zone. Nobody comes? Drop back under the outside man.' },
-  { id: 'inside', drill: 'c4', speed: 0.75, name: 'Read the inside man', job: 'Deep? Go with him. Short? Help outside', cue: 'Watch the ringed receiver. Deep? Go with him. Short? Help on the outside man.' },
-  { id: 'fool', drill: 'qb', look: 0.8, speed: 0.8, name: "Don't get fooled", job: "His eyes can lie. His shoulders can't", cue: 'This quarterback looks you off. Ignore his eyes, follow his shoulders.' },
-  { id: 'gd', drill: 'mix', speed: 1, n: 10, pass: 6, name: 'Game day', job: 'Everything mixed, full speed', cue: null }
-];
 
 function rec(side, kind, d, y, letter) {
   return { side, kind, d, letter, x0: side === 'L' ? d : FW - d, y0: y, route: null, path: null, stop: 0, num: 0, dir: side === 'L' ? 1 : -1 };
@@ -350,22 +378,46 @@ const GEN = {
     return { drill: 'qb', recs, bx, defs: shell('qb', recs, bx), tThrow: tt, throwTo: p, span: [-1, FW + 1], watch: 'qb',
       qb: look ? { look: 1, sh: tg.b, eye: dec.b, snap: 1.9 } : { sh: tg.b, t0: 0.95, t1: 1.3 },
       plain: look ? `His eyes went to ${dec.p.letter}, but his shoulders stayed on ${p.letter}. The ball follows the shoulders.` : `His shoulders turned to ${p.letter}. That's where the ball went.`,
-      coach: look ? `${COACH.qb} He looked off toward ${dec.p.letter} to move you; the shoulders never left ${p.letter} on the ${rn(p)}.` : `${COACH.qb} He opened to ${p.letter} on the ${rn(p)}.` };
+      coach: look ? `Eyes went to ${tag(dec.p)} on the ${rn(dec.p)} to move the post safety; the shoulder line and front foot never left ${tag(p)} on the ${rn(p)}. Ball follows the platform.` : `Shoulders and front foot opened to ${tag(p)} on the ${rn(p)} about 1.0 s before release. Break on the platform, not the ball.` };
   }
 };
-function gen(drill, o = {}) {
-  for (let k = 0; k < 800; k++) {
-    const r = GEN[drill](o);
+
+const MODS = [
+  { id: 'qb', drill: 'qb', look: 0, name: 'QB key: shoulder line', pos: 'FS', cov: 'Cover 3 · MOF closed', zone: 'Deep middle 1/3', key: 'QB shoulders and front foot',
+    rule: 'Read through the QB. Break on the shoulder line as he opens; do not wait for the ball.' },
+  { id: 'c3', drill: 'c3', name: 'Cover 3: deep 1/3 corner', pos: 'LC', cov: 'Cover 3 · spot drop', zone: 'Deep outside 1/3', key: '#1 → #2',
+    rule: 'Carry #1 vertical. If #1 breaks short, sink and match the deepest threat into the third.' },
+  { id: 'c2', drill: 'c2', name: 'Cover 2: flat corner', pos: 'LC', cov: 'Cover 2 · hard flat', zone: 'Flat (0–8 yd, outside the hash)', key: '#2 → #1',
+    rule: 'Re-route #1, then play the first threat to the flat. No flat threat: sink under #1 to the hole.' },
+  { id: 'c4', drill: 'c4', name: 'Quarters: #2 read', pos: 'LS', cov: 'Cover 4 · pattern match', zone: 'Deep 1/4', key: '#2',
+    rule: '#2 vertical past 7 yd: man him. #2 out or under: cap #1.' },
+  { id: 'lo', drill: 'qb', look: 0.8, name: 'QB look-off', pos: 'FS', cov: 'Cover 3 · MOF closed', zone: 'Deep middle 1/3', key: 'Shoulders, not eyes',
+    rule: 'The look-off moves the eyes, not the platform. Stay on the shoulder line and front foot.' },
+  { id: 'mix', drill: 'mix', name: 'Mixed: game tempo' }
+];
+const KEYT = { c3: 1.5, c2: 1.1, c4: 1.4 };
+
+function gen(mod) {
+  const m = mod.drill === 'mix' ? pick(MODS.slice(0, 5)) : mod;
+  for (let k = 0; k < 900; k++) {
+    const r = GEN[m.drill]({ look: mod.drill === 'mix' ? 0.4 : m.look });
     if (!r) continue;
     r.tCatch = catchT(r.throwTo, r.tThrow, r.bx);
-    const you = r.defs.find(d => d.you), c = pos(r.throwTo, r.tCatch), need = dist([you.x, you.y], c);
-    if (need > (r.tCatch - 0.8) * YS * 0.85) continue; // keep every play winnable with a good read
+    const you = r.defs.find(d => d.you), c = pos(r.throwTo, r.tCatch);
     if (!r.qb) r.qb = { sh: Math.atan2(c[0] - r.bx, c[1] + 6.5), t0: r.tThrow - 0.3, t1: r.tThrow - 0.1 };
-    Object.assign(r, { t: 0, phase: 'ready', res: null, catchPt: c, you, tEnd: r.tCatch + 1.3 });
-    if (!r.coach.startsWith('Coach')) r.coach = COACH[drill] + ' ' + r.coach;
+    r.key = KEYT[m.drill] ?? (r.qb.look ? 1.0 : r.qb.t0);
+    // where the defender is at the key after his drop; the play must be winnable from there
+    const L = [you.lx - you.x, you.ly - you.y], Ll = Math.hypot(...L), f = Ll ? Math.min(1, r.key * you.sp / Ll) : 0;
+    const atKey = [you.x + L[0] * f, you.y + L[1] * f];
+    if (dist(atKey, c) > (r.tCatch - r.key - 0.12) * YS) continue;
+    Object.assign(r, { m, t: 0, phase: 'ready', res: null, catchPt: c, you, tEnd: r.tCatch + 1.2, frames: [], commit: null });
+    const nL = r.recs.filter(p => p.side === 'L').length, nR = r.recs.filter(p => p.side === 'R').length;
+    r.pers = `${r.recs.some(p => p.kind === 'rb') ? 1 : 0}${r.recs.filter(p => p.kind === 'te').length}`;
+    r.form = `${Math.max(nL, nR)}x${Math.min(nL, nR)}`;
+    r.sit = `${pick(['1st & 10', '2nd & 7', '2nd & 11', '3rd & 6', '3rd & 9', '3rd & 4'])} · ${r.bx === HL ? 'Left hash' : r.bx === HR ? 'Right hash' : 'Middle'} · Ball on own 35`;
     return r;
   }
-  return gen('qb', {});
+  return gen(MODS[0]);
 }
 function qbPos(R, t) { return [R.bx, t <= 0 ? -4.5 : -4.5 - 2 * clamp(t / 0.7, 0, 1)]; }
 function qbAng(R, t) {
@@ -376,111 +428,93 @@ function qbAng(R, t) {
 }
 
 // ---------- saving ----------
-let save = { stars: {}, best: 0, picks: 0, coach: false, mute: false, tut: 0 };
-function load(d) {
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) save = { ...save, ...s }; } catch (e) {}
-  if (d && d.save) save = { ...save, ...d.save };
-}
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
-window.claude?.hot?.snapshot?.(() => ({ save }));
-const unlocked = i => save.coach || i === 0 || (save.stars[LV[i - 1].id] || 0) > 0;
+let save = { mod: 0, speed: 0.75, teach: false, tele: true, st: {} };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) save = { ...save, ...s }; } catch (e) {}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
-// ---------- sound ----------
-let AC = null;
-function tone(f, d, type = 'sine', v = 0.12, f2) {
-  if (save.mute) return;
-  try {
-    AC = AC || new AudioContext();
-    const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime;
-    o.type = type; o.frequency.setValueAtTime(f, n);
-    if (f2) o.frequency.exponentialRampToValueAtTime(f2, n + d);
-    g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(0.001, n + d);
-    o.connect(g).connect(AC.destination); o.start(n); o.stop(n + d);
-  } catch (e) {}
-}
-const SFX = {
-  hike: () => { tone(2300, 0.18, 'square', 0.03, 2500); setTimeout(() => tone(160, 0.09, 'square', 0.08), 140); },
-  int: () => { tone(660, 0.12, 'triangle', 0.16); setTimeout(() => tone(990, 0.22, 'triangle', 0.16), 110); setTimeout(() => tone(1320, 0.3, 'triangle', 0.12), 230); },
-  pbu: () => tone(240, 0.14, 'triangle', 0.22, 110),
-  catch: () => tone(150, 0.25, 'sine', 0.2, 80)
-};
-
-// ---------- camera and drawing ----------
+// ---------- drawing ----------
 const cv = $('field'), cx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 const cam = { K: 10, x0: 0, yb: -8.5 };
-function fit() {
-  const b = cv.getBoundingClientRect();
-  DPR = Math.min(2, devicePixelRatio || 1); W = b.width; H = b.height;
-  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-}
-const fieldRO = new ResizeObserver(fit);
-fieldRO.observe(cv);
+new ResizeObserver(() => { const b = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = b.width; H = b.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); draw(); }).observe(cv);
 function setCam(R) {
-  const [a, b] = R.span, K = Math.min(W / (b - a), H / 33);
-  const vw = W / K;
+  const [a, b] = R.span, K = Math.min(W / (b - a), H / 33), vw = W / K;
   cam.K = K; cam.yb = -8.5;
   cam.x0 = vw >= FW + 4 ? FW / 2 - vw / 2 : clamp((a + b) / 2 - vw / 2, -2, FW + 2 - vw);
 }
 const X = x => (x - cam.x0) * cam.K, Y = y => H - (y - cam.yb) * cam.K;
 const toField = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / cam.K + cam.x0, cam.yb + (H - (e.clientY - b.top)) / cam.K]; };
-function label(text, x, y, color, size) {
-  cx.font = `700 ${size}px Barlow, system-ui, sans-serif`;
-  const w = cx.measureText(text).width + 12;
-  cx.fillStyle = 'rgba(8,22,14,.85)';
-  cx.beginPath(); cx.roundRect(x - w / 2, y - size * 0.78, w, size * 1.56, 6); cx.fill();
+function label(text, x, y, color, size, bg = 'rgba(10,12,15,.85)') {
+  cx.font = `700 ${size}px Inter, 'Segoe UI', system-ui, sans-serif`;
+  const w = cx.measureText(text).width + 10;
+  cx.fillStyle = bg; cx.beginPath(); cx.roundRect(x - w / 2, y - size * 0.75, w, size * 1.5, 4); cx.fill();
   cx.fillStyle = color; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, x, y + 0.5);
 }
-// top-down player: shoulder pads, helmet and facemask, turned to face where he's going
-function player(x, y, ang, r, jersey, helmet, stripe, letter) {
+function player(x, y, ang, r, jersey, helmet, stripe, letter, ink = '#0f1114') {
   cx.save(); cx.translate(x, y); cx.rotate(ang);
-  cx.fillStyle = 'rgba(0,0,0,.28)'; cx.beginPath(); cx.ellipse(2, 3, r * 0.62, r * 1.05, 0, 0, 7); cx.fill();
-  cx.fillStyle = jersey; cx.strokeStyle = 'rgba(0,0,0,.45)'; cx.lineWidth = 1.5;
+  cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(2, 3, r * 0.62, r * 1.05, 0, 0, 7); cx.fill();
+  cx.fillStyle = jersey; cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.lineWidth = 1.5;
   cx.beginPath(); cx.ellipse(0, 0, r * 0.6, r * 1.02, 0, 0, 7); cx.fill(); cx.stroke();
   cx.fillStyle = helmet; cx.beginPath(); cx.arc(r * 0.08, 0, r * 0.5, 0, 7); cx.fill(); cx.stroke();
   cx.strokeStyle = stripe; cx.lineWidth = Math.max(1.5, r * 0.14); cx.beginPath(); cx.moveTo(-r * 0.38, 0); cx.lineTo(r * 0.5, 0); cx.stroke();
-  cx.strokeStyle = '#d9d9d9'; cx.lineWidth = Math.max(1.2, r * 0.1); cx.beginPath(); cx.arc(r * 0.18, 0, r * 0.55, -0.9, 0.9); cx.stroke();
+  cx.strokeStyle = '#cfd3d8'; cx.lineWidth = Math.max(1.2, r * 0.1); cx.beginPath(); cx.arc(r * 0.18, 0, r * 0.55, -0.9, 0.9); cx.stroke();
   cx.restore();
-  if (letter && r >= 9) {
-    cx.fillStyle = '#fff'; cx.font = `700 ${Math.round(r * 0.78)}px Barlow, system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.fillText(letter, x, y + 1);
-  }
+  if (letter && r >= 8) label(letter, x, y - r * 1.25 - 6, '#fff', Math.max(10, Math.round(r * 0.8)), 'rgba(10,12,15,.7)');
+}
+function arrow(pts) {
+  if (pts.length < 2) return;
+  cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(X(q[0]), Y(q[1])) : cx.moveTo(X(q[0]), Y(q[1]))); cx.stroke();
+  const a = pts[pts.length - 2], b = pts[pts.length - 1], an = Math.atan2(Y(b[1]) - Y(a[1]), X(b[0]) - X(a[0]));
+  cx.save(); cx.setLineDash([]); cx.beginPath(); cx.moveTo(X(b[0]), Y(b[1]));
+  cx.lineTo(X(b[0]) - 9 * Math.cos(an - 0.45), Y(b[1]) - 9 * Math.sin(an - 0.45));
+  cx.moveTo(X(b[0]), Y(b[1])); cx.lineTo(X(b[0]) - 9 * Math.cos(an + 0.45), Y(b[1]) - 9 * Math.sin(an + 0.45)); cx.stroke(); cx.restore();
 }
 const ang = (vx, vy, def) => (Math.hypot(vx, vy) < 0.3 ? def : Math.atan2(-vy, vx));
-function draw(now) {
-  if (!W || !G.rep) return;
-  const R = G.rep, t = R.t;
+function draw(now = performance.now()) {
+  const R = G.rep;
+  if (!W || !R) return;
+  const t = R.t;
   setCam(R);
-  const K = cam.K, r = Math.max(9, 1.05 * K);
+  const K = cam.K, r = Math.max(8, 1.0 * K), yTop = cam.yb + H / K;
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  cx.fillStyle = '#163f27'; cx.fillRect(0, 0, W, H);
-  const yTop = cam.yb + H / K;
-  for (let y = -15; y < yTop; y += 5) { cx.fillStyle = (Math.round(y / 5) & 1) ? '#1f6a3b' : '#1c6236'; cx.fillRect(X(0), Y(y + 5), FW * K, 5 * K + 1); }
-  cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = 3; cx.strokeRect(X(0), -10, FW * K, H + 20);
-  cx.strokeStyle = 'rgba(255,255,255,.45)'; cx.lineWidth = 1.5; cx.beginPath();
+  cx.fillStyle = '#1c3a29'; cx.fillRect(0, 0, W, H);
+  for (let y = -15; y < yTop; y += 5) { cx.fillStyle = (Math.round(y / 5) & 1) ? '#27563a' : '#245137'; cx.fillRect(X(0), Y(y + 5), FW * K, 5 * K + 1); }
+  cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.lineWidth = 3; cx.strokeRect(X(0), -10, FW * K, H + 20);
+  cx.strokeStyle = 'rgba(255,255,255,.4)'; cx.lineWidth = 1.5; cx.beginPath();
   for (let y = -15; y < yTop; y += 5) { cx.moveTo(X(0), Y(y)); cx.lineTo(X(FW), Y(y)); }
   cx.stroke();
-  cx.lineWidth = 1; cx.strokeStyle = 'rgba(255,255,255,.35)'; cx.beginPath();
+  cx.lineWidth = 1; cx.strokeStyle = 'rgba(255,255,255,.3)'; cx.beginPath();
   for (let y = -14; y < yTop; y++) if (y % 5) for (const hx of [HL, HR, 1, FW - 1]) { cx.moveTo(X(hx - 0.5), Y(y)); cx.lineTo(X(hx + 0.5), Y(y)); }
   cx.stroke();
-  cx.fillStyle = 'rgba(255,255,255,.32)'; cx.font = `700 ${Math.round(2 * K)}px 'Saira Condensed', Barlow, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillStyle = 'rgba(255,255,255,.28)'; cx.font = `700 ${Math.round(1.9 * K)}px Inter, 'Segoe UI', system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   for (let y = -15; y < yTop; y += 5) {
     const yd = 35 + y;
     if (yd % 10 || yd <= 0 || yd >= 100) continue;
     const s = String(yd <= 50 ? yd : 100 - yd);
     for (const [nx, rot] of [[9, Math.PI / 2], [FW - 9, -Math.PI / 2]]) { cx.save(); cx.translate(X(nx), Y(y)); cx.rotate(rot); cx.fillText(s, 0, 0); cx.restore(); }
   }
-  cx.strokeStyle = 'rgba(143,211,255,.8)'; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(X(0), Y(0)); cx.lineTo(X(FW), Y(0)); cx.stroke();
-  // your zone
+  cx.strokeStyle = 'rgba(120,190,255,.85)'; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(X(0), Y(0)); cx.lineTo(X(FW), Y(0)); cx.stroke();
+  const done = R.phase === 'done', tele = save.tele;
   if (R.zone) {
     const [x0, x1, y0, y1] = R.zone;
-    cx.fillStyle = 'rgba(255,209,102,.14)'; cx.fillRect(X(x0), Y(y1), (x1 - x0) * K, (y1 - y0) * K);
-    cx.setLineDash([8, 6]); cx.strokeStyle = 'rgba(255,209,102,.7)'; cx.lineWidth = 2; cx.strokeRect(X(x0), Y(y1), (x1 - x0) * K, (y1 - y0) * K); cx.setLineDash([]);
-    if (R.phase === 'ready') label('Your zone', X((x0 + x1) / 2), Y(Math.min(y1 + 1.6, yTop - 2)), '#ffd166', 14);
+    cx.fillStyle = 'rgba(245,184,74,.1)'; cx.fillRect(X(x0), Y(y1), (x1 - x0) * K, (y1 - y0) * K);
+    cx.setLineDash([7, 6]); cx.strokeStyle = 'rgba(245,184,74,.6)'; cx.lineWidth = 1.5; cx.strokeRect(X(x0), Y(y1), (x1 - x0) * K, (y1 - y0) * K); cx.setLineDash([]);
   }
-  // route trails
-  if (t > 0) {
-    cx.lineWidth = 2; cx.strokeStyle = 'rgba(255,255,255,.28)';
+  // telestration: full routes with names, after the rep
+  if (done && tele) {
+    cx.lineWidth = 2; cx.setLineDash([6, 5]);
+    for (const p of R.recs) {
+      if (!p.path) continue;
+      const pts = [];
+      for (let s = 0; s <= R.tEnd; s += 0.08) pts.push(pos(p, s));
+      cx.strokeStyle = p === R.throwTo ? 'rgba(245,184,74,.95)' : 'rgba(255,255,255,.55)';
+      arrow(pts);
+      const e = pts[pts.length - 1], ey = Math.min(e[1], yTop - 2);
+      label(`${p.letter} ${rn(p)}`, clamp(X(e[0]), 40, W - 40), Y(ey) - 14, p === R.throwTo ? '#f5b84a' : '#cfd3d8', 11);
+    }
+    cx.setLineDash([]);
+  } else if (t > 0) {
+    cx.lineWidth = 2; cx.strokeStyle = 'rgba(255,255,255,.25)';
     for (const p of R.recs) {
       if (!p.path) continue;
       cx.beginPath();
@@ -488,44 +522,46 @@ function draw(now) {
       cx.stroke();
     }
   }
-  // your aim point
-  if (G.aim && R.phase === 'play' && !G.demo) {
-    cx.strokeStyle = 'rgba(229,56,59,.9)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(X(G.aim[0]), Y(G.aim[1]), 7, 0, 7); cx.stroke();
-    cx.setLineDash([4, 5]); cx.beginPath(); cx.moveTo(X(R.you.x), Y(R.you.y)); cx.lineTo(X(G.aim[0]), Y(G.aim[1])); cx.stroke(); cx.setLineDash([]);
-  }
-  // line, quarterback and his read
-  for (let i = -2; i <= 2; i++) player(X(R.bx + 2.2 * i), Y(-0.6), -Math.PI / 2, r * 0.95, '#f4f1ea', '#1d3557', '#f4f1ea');
+  // offensive line, QB and his platform
+  for (let i = -2; i <= 2; i++) player(X(R.bx + 2.2 * i), Y(-0.6), -Math.PI / 2, r * 0.95, '#eef0f2', '#2b3a55', '#eef0f2');
   const [qx, qy] = qbPos(R, t), a = qbAng(R, t);
   if (t > 0.2 && R.phase !== 'ready') {
-    cx.fillStyle = 'rgba(255,209,102,.26)'; cx.beginPath(); cx.moveTo(X(qx), Y(qy));
-    for (const da of [-0.17, 0.17]) cx.lineTo(X(qx + 12 * Math.sin(a.eye + da)), Y(qy + 12 * Math.cos(a.eye + da)));
+    cx.fillStyle = 'rgba(245,184,74,.2)'; cx.beginPath(); cx.moveTo(X(qx), Y(qy));
+    for (const da of [-0.16, 0.16]) cx.lineTo(X(qx + 12 * Math.sin(a.eye + da)), Y(qy + 12 * Math.cos(a.eye + da)));
     cx.closePath(); cx.fill();
   }
   const qa = -Math.PI / 2 + a.sh;
-  player(X(qx), Y(qy), qa, r * 1.05, '#f4f1ea', '#1d3557', '#ffd166', 'Q');
+  player(X(qx), Y(qy), qa, r * 1.05, '#eef0f2', '#2b3a55', '#f5b84a');
   if (t > 0.2) {
-    cx.strokeStyle = '#ffd166'; cx.lineWidth = 3; cx.beginPath();
+    cx.strokeStyle = '#f5b84a'; cx.lineWidth = 3; cx.beginPath();
     cx.moveTo(X(qx) + Math.cos(qa) * r * 1.2, Y(qy) + Math.sin(qa) * r * 1.2); cx.lineTo(X(qx) + Math.cos(qa) * r * 2.6, Y(qy) + Math.sin(qa) * r * 2.6); cx.stroke();
   }
-  if (R.watch === 'qb' && R.phase === 'ready') label('Watch him', X(qx), Y(qy) + r + 14, '#ffd166', 13);
+  if (R.watch === 'qb') { cx.strokeStyle = '#f5b84a'; cx.lineWidth = 2; cx.beginPath(); cx.arc(X(qx), Y(qy), r * 1.7, 0, 7); cx.stroke(); if (R.phase === 'ready') label('KEY', X(qx), Y(qy) + r * 1.7 + 12, '#f5b84a', 11); }
   // receivers
   for (const p of R.recs) {
     const q = pos(p, t), q2 = pos(p, t + 0.05), x = X(q[0]), y = Y(q[1]);
     if (R.watch === p) {
-      cx.strokeStyle = '#ffd166'; cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, r * 1.45 + (RM ? 0 : Math.sin(now / 170) * 1.5), 0, 7); cx.stroke();
-      if (R.phase === 'ready') label('Watch him', x, y + r + 16, '#ffd166', 13);
+      cx.strokeStyle = '#f5b84a'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, r * 1.5, 0, 7); cx.stroke();
+      if (R.phase === 'ready') label('KEY', x, y + r * 1.5 + 12, '#f5b84a', 11);
     }
-    if (R.reveal && p === R.throwTo) { cx.strokeStyle = '#ffd166'; cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, r * 1.45, 0, 7); cx.stroke(); }
-    player(x, y, ang(q2[0] - q[0], q2[1] - q[1], -Math.PI / 2), r, '#f4f1ea', '#1d3557', '#f4f1ea', p.letter);
+    if (R.commit && R.commit.p === p) { cx.strokeStyle = '#e5383b'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(x, y, r * 1.75, 0, 7); cx.stroke(); }
+    player(x, y, ang(q2[0] - q[0], q2[1] - q[1], -Math.PI / 2), r, '#eef0f2', '#2b3a55', '#eef0f2', p.letter);
   }
-  // defense, you last so you sit on top
+  // commit point
+  if (R.commit && t >= R.commit.t && tele) {
+    const c = R.commit, cxp = X(c.at[0]), cyp = Y(c.at[1]);
+    cx.strokeStyle = '#e5383b'; cx.lineWidth = 2; cx.setLineDash([4, 4]);
+    cx.beginPath(); cx.moveTo(cxp, cyp); cx.lineTo(X(c.tgt[0]), Y(c.tgt[1])); cx.stroke(); cx.setLineDash([]);
+    cx.beginPath(); cx.moveTo(cxp - 5, cyp - 5); cx.lineTo(cxp + 5, cyp + 5); cx.moveTo(cxp + 5, cyp - 5); cx.lineTo(cxp - 5, cyp + 5); cx.stroke();
+  }
+  // defense
   for (const d of [...R.defs].sort((u, v) => u.you - v.you)) {
     const x = X(d.x), y = Y(d.y), fa = ang(d.vx, d.vy, Math.PI / 2);
     if (d.you) {
-      cx.fillStyle = 'rgba(229,56,59,.25)'; cx.beginPath(); cx.arc(x, y, r * 1.9 + (RM ? 0 : Math.sin(now / 220) * 2), 0, 7); cx.fill();
-      player(x, y, fa, r * 1.15, '#e5383b', '#ffffff', '#e5383b');
-      label('YOU', x, y - r * 1.15 - 13, '#fff', 13);
-    } else player(x, y, fa, r, '#12402a', '#0b2015', '#ffd166');
+      cx.fillStyle = 'rgba(229,56,59,.22)'; cx.beginPath(); cx.arc(x, y, r * 1.7, 0, 7); cx.fill();
+      player(x, y, fa, r * 1.1, '#e5383b', '#f4f4f4', '#e5383b');
+      label(R.m.pos, x, y - r * 1.1 - 12, '#fff', 11, 'rgba(229,56,59,.95)');
+    } else player(x, y, fa, r, '#39414d', '#1b1f25', '#9aa3ae');
   }
   // ball
   if (t >= R.tThrow) {
@@ -534,189 +570,251 @@ function draw(now) {
     if (!R.res) {
       const f = clamp((t - R.tThrow) / (R.tCatch - R.tThrow), 0, 1), s = qbPos(R, R.tThrow);
       bx = s[0] + (c[0] - s[0]) * f; by = s[1] + (c[1] - s[1]) * f; lift = Math.sin(Math.PI * f) * 2.4 * K;
+      if (done && tele) { cx.strokeStyle = 'rgba(245,184,74,.7)'; cx.setLineDash([2, 5]); cx.lineWidth = 2; cx.beginPath(); cx.moveTo(X(s[0]), Y(s[1])); cx.lineTo(X(c[0]), Y(c[1])); cx.stroke(); cx.setLineDash([]); }
     } else if (R.res === 'int') { bx = R.you.x; by = R.you.y; lift = r * 0.4; }
-    else if (R.res === 'catch') { const q = pos(R.throwTo, t); bx = q[0]; by = q[1]; lift = r * 0.4; }
+    else if (R.res === 'comp') { const q = pos(R.throwTo, t); bx = q[0]; by = q[1]; lift = r * 0.4; }
     else { const f = clamp((t - R.tCatch) / 0.7, 0, 1); bx = c[0] + 1.5 * f; by = c[1] - 2.5 * f; lift = Math.sin(Math.PI * f) * K * 1.2; }
     cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(X(bx), Y(by), r * 0.45, r * 0.28, 0, 0, 7); cx.fill();
-    cx.fillStyle = '#8a4a26'; cx.beginPath(); cx.ellipse(X(bx), Y(by) - lift, r * 0.62, r * 0.4, -0.6, 0, 7); cx.fill();
+    cx.fillStyle = '#8a4a26'; cx.beginPath(); cx.ellipse(X(bx), Y(by) - lift, r * 0.6, r * 0.38, -0.6, 0, 7); cx.fill();
     cx.strokeStyle = '#fff'; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(X(bx) - 2.5, Y(by) - lift + 1.5); cx.lineTo(X(bx) + 2.5, Y(by) - lift - 1.5); cx.stroke();
   }
-  if (R.res && R.t < R.tCatch + 0.9) {
-    const s = { int: 'PICKED OFF!', pbu: 'BROKEN UP', catch: 'CAUGHT' }[R.res];
-    label(s, X(R.catchPt[0]), Math.max(24, Y(R.catchPt[1]) - r * 2.6), R.res === 'int' ? '#ffd166' : R.res === 'pbu' ? '#7be0a3' : '#ff8a7a', 20);
-  }
+  if (R.res) label(OUT[R.res], X(R.catchPt[0]), Math.max(20, Y(R.catchPt[1]) - r * 2.8), R.res === 'int' ? '#3ecf8e' : R.res === 'pbu' ? '#4cb8ff' : '#ff6363', 13);
 }
 
-// ---------- game loop ----------
-const G = { rep: null, demo: true, lesson: null, aim: null, drag: false, vis: true };
-function moveDefs(dt, t) {
-  const R = G.rep;
+// ---------- simulation ----------
+const OUT = { int: 'INT', pbu: 'PBU', comp: 'COMPLETE' };
+const GRADE = { ant: 'Anticipated', on: 'On time', late: 'Late', wrong: 'Wrong key', none: 'No commit' };
+const SHORT = { ant: 'Antic.', on: 'On time', late: 'Late', wrong: 'Wrong', none: 'None', int: 'INT', pbu: 'PBU', comp: 'COMP' };
+const G = { rep: null, sess: null, view: null, playing: false, vis: true };
+function moveDefs(R, dt) {
   for (const d of R.defs) {
     let g = [d.lx, d.ly], sp = d.sp;
     if (d.you) {
       if (R.res === 'int') { g = [d.x, d.y - 20]; sp = YS; }
-      else if (G.aim) { g = G.aim; sp = YS; }
-      else sp = 0;
+      else if (R.commit) { g = R.commit.tgt; sp = YS; }
     }
-    const dx = g[0] - d.x, dy = g[1] - d.y, L = Math.hypot(dx, dy), st = sp * dt;
-    const ox = d.x, oy = d.y;
+    const dx = g[0] - d.x, dy = g[1] - d.y, L = Math.hypot(dx, dy), st = sp * dt, ox = d.x, oy = d.y;
     if (L > st) { d.x += dx / L * st; d.y += dy / L * st; } else { d.x = g[0]; d.y = g[1]; }
     d.x = clamp(d.x, 0.5, FW - 0.5);
     if (dt > 0) { d.vx = d.vx * 0.8 + (d.x - ox) / dt * 0.2; d.vy = d.vy * 0.8 + (d.y - oy) / dt * 0.2; }
   }
+  R.frames.push([R.t, R.defs.map(d => [d.x, d.y, d.vx, d.vy])]);
+}
+function applyFrame(R) {
+  const F = R.frames;
+  if (!F.length) return;
+  let lo = 0, hi = F.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (F[mid][0] <= R.t) lo = mid; else hi = mid - 1; }
+  F[lo][1].forEach((v, i) => { const d = R.defs[i]; [d.x, d.y, d.vx, d.vy] = v; });
+  R.res = R.t >= R.tCatch ? R.final : null;
+}
+function commit(p) {
+  const R = G.rep;
+  if (!R || R.phase !== 'live' || R.commit || R.res) return;
+  const tgt = p === R.throwTo ? R.catchPt : pos(p, catchT(p, R.tThrow, R.bx));
+  R.commit = { t: R.t, p, at: [R.you.x, R.you.y], tgt };
+  R.frozen = false; $('frz').hidden = true;
+  chips(); marks();
 }
 function resolve(R) {
-  const d = dist([R.you.x, R.you.y], R.catchPt);
-  R.res = d <= 1.3 ? "int" : d <= 2.6 ? "pbu" : "catch";
-  R.reveal = 1;
-  SFX[R.res]();
-  if (R.res === 'int') try { navigator.vibrate?.(60); } catch (e) {}
-  if (G.demo) return;
-  const L = G.lesson;
-  if (R.res === 'catch') { L.combo = 0; R.pts = 0; }
-  else { L.combo = Math.min(4, L.combo + 1); L.stops++; if (R.res === 'int') { L.picks++; save.picks++; } R.pts = (R.res === 'int' ? 300 : 150) * L.combo; L.score += R.pts; }
-  L.res.push(R.res); hud();
+  const sep = dist([R.you.x, R.you.y], R.catchPt);
+  R.res = R.final = sep <= 1.3 ? 'int' : sep <= 2.6 ? 'pbu' : 'comp';
+  R.sep = sep;
+  const c = R.commit, ok = c && c.p === R.throwTo;
+  R.dt = c ? c.t - R.tThrow : null;
+  R.grade = !c ? 'none' : !ok ? 'wrong' : R.dt <= 0 ? 'ant' : R.dt <= 0.35 ? 'on' : 'late';
 }
-function step(dt, now) {
+function finishRep(R) {
+  R.phase = 'done'; R.t = R.tEnd;
+  const s = save.st[R.m.id] ||= { n: 0, ok: 0, ant: 0, int: 0, d: [] };
+  s.n++;
+  if (R.grade !== 'wrong' && R.grade !== 'none') { s.ok++; s.d.push(+R.dt.toFixed(2)); if (s.d.length > 60) s.d.shift(); }
+  if (R.grade === 'ant') s.ant++;
+  if (R.res === 'int') s.int++;
+  persist();
+  showView(R);
+}
+function step(dt) {
   const R = G.rep;
   if (!R || !G.vis) return;
-  if (R.phase === 'ready') {
-    if (G.demo && now - R.readyAt > 900) snap();
-    return;
-  }
-  if (R.phase === 'play') {
-    let ts = R.speed;
-    const near = dist([R.you.x, R.you.y], R.catchPt) < 4.5;
-    if (!RM && near && ((!R.res && R.t > R.tCatch - 0.25) || (R.res === "int" && R.t < R.tCatch + 0.3))) ts *= 0.4;
-    const d = dt * ts;
-    if (G.demo) G.aim = R.t > 0.95 ? [R.catchPt[0] + 0.4, R.catchPt[1] + 0.6] : null;
-    R.t += d; moveDefs(d, R.t);
+  if (R.phase === 'live') {
+    if (R.frozen) return;
+    let nt = R.t + dt * save.speed;
+    if (save.teach && !R.commit && !R.froze && nt >= R.key) { nt = R.key; R.froze = 1; R.frozen = true; $('frz').hidden = false; }
+    const d = nt - R.t; R.t = nt; moveDefs(R, d);
     if (!R.res && R.t >= R.tCatch) resolve(R);
-    if (R.t >= R.tEnd) { R.phase = 'done'; R.doneAt = now; if (!G.demo) showResult(R); }
-  } else if (R.phase === 'done' && G.demo && now - R.doneAt > 1500) startDemo();
-}
-let lastCap = '';
-function caption() {
-  const s = G.demo && G.rep ? 'Demo: the red defender reads the play' : '';
-  if (s !== lastCap) { $('cap').textContent = s; lastCap = s; }
+    if (R.t >= R.tEnd) finishRep(R);
+    transport();
+  } else if (R.phase === 'done' && G.playing) {
+    R.t = Math.min(R.tEnd, R.t + dt * save.speed); applyFrame(R);
+    if (R.t >= R.tEnd) G.playing = false;
+    transport();
+  }
 }
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  step(dt, now); if (G.vis) { draw(now); caption(); }
+  step(dt); if (G.vis) draw(now);
   requestAnimationFrame(loop);
 }
-const stageIO = new IntersectionObserver(es => { G.vis = es[0].isIntersecting; last = performance.now(); });
-stageIO.observe(cv);
+new IntersectionObserver(es => { G.vis = es[0].isIntersecting; last = performance.now(); }).observe(cv);
 
-// ---------- screens ----------
-function renderLevels() {
-  const got = LV.reduce((s, l) => s + (save.stars[l.id] || 0), 0);
-  $('picks').textContent = save.picks; $('best').textContent = save.best.toLocaleString(); $('stars').textContent = `${got}/${LV.length * 3}`;
-  $('path').innerHTML = LV.map((l, i) => {
-    const st = save.stars[l.id] || 0, open = unlocked(i);
-    return `<li class="${open ? '' : 'lock'}"><button data-i="${i}" ${open ? '' : 'disabled'}><span class="badge">${i + 1}</span><span><b>${l.name}</b><small>${open ? l.job : 'Locked'}</small></span><span class="st" aria-label="${st} of 3 stars">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button></li>`;
+// ---------- ui ----------
+const fmt = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(2) + ' s';
+const tgtName = p => p.kind === 'rb' ? 'RB' : `#${p.num} ${p.side === 'L' ? 'L' : 'R'}`;
+function eligible(R) { return R.recs.filter(p => p.path).sort((a, b) => a.x0 - b.x0); }
+function assignment(R) {
+  const m = R.m;
+  $('aCov').textContent = m.cov; $('aPos').textContent = m.pos; $('aZone').textContent = m.zone; $('aKey').textContent = m.key; $('aRule').textContent = m.rule;
+}
+function chips() {
+  const R = G.rep, done = R.phase === 'done', live = R.phase === 'live';
+  $('chips').innerHTML = eligible(R).map((p, i) => {
+    const cls = done && p === R.throwTo ? 'right' : R.commit && R.commit.p === p ? 'pickd' : '';
+    return `<button data-i="${i}" class="${cls}" ${live && !R.commit && !R.res ? '' : 'disabled'}><b>${p.letter}</b><small>${tgtName(p)}</small><span class="k">${i + 1}</span></button>`;
   }).join('');
-  $('coach').textContent = save.coach ? 'Lock levels again' : 'Unlock every level';
-  const nx = LV.findIndex((l, i) => unlocked(i) && !(save.stars[l.id] || 0));
-  G.ctaIdx = nx < 0 ? 0 : nx;
-  $('cta').textContent = `Play: ${LV[G.ctaIdx].name}`;
+  $('rState').textContent = R.phase === 'ready' ? 'Waiting for snap' : live ? (R.commit ? `Committed ${fmt(R.commit.t - R.tThrow).replace(' s', '')} s vs. release` : 'Live') : 'Final';
 }
-function hud() {
-  const L = G.lesson;
-  $('hlv').textContent = `${L.lvl.name} · ${Math.min(L.i, L.n)}/${L.n}`;
-  $('hsc').textContent = L.score.toLocaleString(); $('hco').textContent = L.combo > 1 ? `x${L.combo}` : '';
-  $('dots').innerHTML = Array.from({ length: L.n }, (_, i) => `<i class="${L.res[i] || (i === L.res.length ? 'cur' : '')}"></i>`).join('');
-  $('mute').textContent = save.mute ? 'Sound off' : 'Sound on';
+function marks() {
+  const R = G.rep, T = R.tEnd, m = [['SNAP', 0, ''], ['KEY', R.key, 'key'], ['REL', R.tThrow, 'rel'], ['CATCH', R.tCatch, '']];
+  if (R.commit && (R.phase === 'done' || R.commit)) m.push(['YOU', R.commit.t, 'you']);
+  $('marks').innerHTML = m.map(([n, t, c]) => `<i class="${c}" style="left:${(t / T * 100).toFixed(2)}%">${n}</i>`).join('');
 }
-function overlays(which) { for (const id of ['snap', 'res', 'fin', 'cta']) $(id).hidden = id !== which; }
-function startDemo() {
-  G.demo = true; G.lesson = null; G.aim = null;
-  const R = gen(pick(['qb', 'c3', 'c2']), {}); R.speed = 0.9; R.readyAt = performance.now();
-  G.rep = R;
-  document.body.classList.remove('playing'); $('hud').hidden = true; overlays('cta');
+function transport() {
+  const R = G.rep, rev = R.phase === 'done';
+  $('scr').value = Math.round(R.t / R.tEnd * 1000);
+  $('scr').disabled = !rev;
+  for (const id of ['tStart', 'tBack', 'tPlay', 'tFwd', 'tEnd']) $(id).disabled = !rev;
+  $('tPlay').textContent = G.playing ? '❚❚' : '▶'; $('tPlay').setAttribute('aria-label', G.playing ? 'Pause' : 'Play');
+  $('tc').textContent = `${R.t.toFixed(2)} s · ${fmt(R.t - R.tThrow).replace(' s', '')}`;
 }
-function startLevel(i) {
-  const lvl = LV[i];
-  G.demo = false;
-  G.lesson = { lvl, idx: i, i: 0, n: lvl.n || 8, pass: lvl.pass || 5, score: 0, combo: 0, stops: 0, picks: 0, res: [] };
-  document.body.classList.add('playing'); $('hud').hidden = false;
-  nextPlay();
-  $('stage').scrollIntoView({ block: 'nearest', behavior: RM ? 'auto' : 'smooth' });
+function cut() {
+  const S = G.sess;
+  $('cN').textContent = `${S.mod.name} · ${S.reps.filter(r => r.phase === 'done').length}/${N_REPS}`;
+  $('cut').innerHTML = S.reps.map((R, i) => {
+    const d = R.phase === 'done';
+    return `<tr data-i="${i}" class="${R === G.rep ? 'on' : ''} ${d ? '' : 'pend'}" ${d ? 'tabindex="0"' : ''}><td>${i + 1}</td><td>${R.pers} · ${R.form}</td>` +
+      (d ? `<td>${R.throwTo.letter} ${rn(R.throwTo)}</td><td><span class="pill g-${R.grade}">${SHORT[R.grade]}</span></td><td class="num">${R.dt == null ? '–' : fmt(R.dt).replace(' s', '')}</td><td class="o-${R.res}">${SHORT[R.res]}</td>`
+        : `<td colspan="4">${R.phase === 'live' ? 'Live' : 'Up next'}</td>`) + '</tr>';
+  }).join('');
 }
-function nextPlay() {
-  const L = G.lesson;
-  if (L.i >= L.n) return finish();
-  L.i++;
-  const lvl = L.lvl, mixPick = pick([LV[0], LV[1], LV[2], LV[3], LV[4]]), src = lvl.drill === 'mix' ? mixPick : lvl;
-  const R = gen(src.drill, { look: lvl.drill === 'mix' ? 0.4 : src.look });
-  R.speed = lvl.speed; G.rep = R; G.aim = null;
-  $('cueT').textContent = src.cue || '';
-  $('hint').textContent = save.tut < 2 ? 'Then drag anywhere on the field to move your red player. Get to the ball first.' : '';
-  overlays('snap'); hud();
-  $('snap').focus({ preventScroll: true });
+function profile() {
+  $('prof').innerHTML = MODS.map(m => {
+    const s = save.st[m.id];
+    if (!s || !s.n) return `<tr><td>${m.name}</td><td class="num">0</td><td>–</td><td class="num">–</td><td class="num">–</td></tr>`;
+    const acc = s.ok / s.n, d = [...s.d].sort((a, b) => a - b), med = d.length ? d[d.length >> 1] : null;
+    return `<tr><td>${m.name}</td><td class="num">${s.n}</td><td>${Math.round(acc * 100)}%<div class="bar"><i style="width:${acc * 100}%"></i></div></td><td class="num">${Math.round(s.ant / s.n * 100)}%</td><td class="num">${med == null ? '–' : fmt(med).replace(' s', '')}</td></tr>`;
+  }).join('');
+}
+function breakdown(R) {
+  const i = G.sess.reps.indexOf(R);
+  $('bN').textContent = `Rep ${i + 1} of ${N_REPS}`;
+  $('bG').innerHTML = `<span class="pill g-${R.grade}">${GRADE[R.grade]}</span><b class="o-${R.res}">${OUT[R.res]}</b>`;
+  const c = R.commit;
+  $('bM').innerHTML = [
+    ['Target', `${R.throwTo.letter} · ${tgtName(R.throwTo)}`], ['Your read', c ? `${c.p.letter} · ${tgtName(c.p)}` : '–'], ['Δt vs. release', R.dt == null ? '–' : fmt(R.dt)],
+    ['Commit', c ? c.t.toFixed(2) + ' s' : '–'], ['Release', R.tThrow.toFixed(2) + ' s'], ['Sep. at catch', R.sep.toFixed(1) + ' yd']
+  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  $('bC').textContent = R.coach;
+  $('bR').innerHTML = eligible(R).map(p => `<li>${p.letter} ${tgtName(p)}: ${rn(p)}</li>`).join('');
+  $('next').hidden = G.sess.reps.length >= N_REPS && i === G.sess.reps.length - 1 ? false : false;
+  $('next').firstChild.textContent = i < N_REPS - 1 ? 'Next rep ' : 'Session summary ';
+}
+function showView(R) {
+  G.rep = R; G.playing = false;
+  if (R.phase === 'done') applyFrame(R);
+  assignment(R); chips(); marks(); transport(); cut(); profile();
+  const done = R.phase === 'done';
+  $('vt').textContent = `${G.sess.mod.name} · Rep ${G.sess.reps.indexOf(R) + 1}/${N_REPS}`;
+  $('vs').textContent = `${R.pers} pers · ${R.form} · ${R.sit}`;
+  $('ov').hidden = R.phase !== 'ready';
+  $('frz').hidden = !(R.phase === 'live' && R.frozen);
+  $('brk').hidden = !done; $('sum').hidden = true; $('readBox').hidden = false;
+  if (done) breakdown(R);
+  if (R.phase === 'ready') {
+    $('ovT').textContent = G.sess.reps.length === 1 ? `Start session · ${N_REPS} reps` : `Rep ${G.sess.reps.length} of ${N_REPS}`;
+    $('ovS').textContent = `${R.m.pos} in ${R.m.cov}. Key: ${R.m.key}.`;
+  }
+  draw();
+}
+function newSession() {
+  G.sess = { mod: MODS[save.mod] || MODS[0], reps: [] };
+  addRep();
+}
+function addRep() {
+  const R = gen(G.sess.mod);
+  G.sess.reps.push(R);
+  showView(R);
+}
+function next() {
+  const S = G.sess, R = G.rep;
+  if (R.phase !== 'done') return;
+  const i = S.reps.indexOf(R);
+  if (i < S.reps.length - 1) return showView(S.reps[i + 1]);
+  if (S.reps.length < N_REPS) return addRep();
+  summary();
+}
+function summary() {
+  const S = G.sess, rs = S.reps, ok = rs.filter(r => r.grade === 'ant' || r.grade === 'on' || r.grade === 'late');
+  const d = ok.map(r => r.dt).sort((a, b) => a - b);
+  $('sN').textContent = S.mod.name;
+  $('sM').innerHTML = [
+    ['Read accuracy', `${ok.length}/${rs.length}`], ['Anticipated', rs.filter(r => r.grade === 'ant').length], ['Med Δt', d.length ? fmt(d[d.length >> 1]) : '–'],
+    ['INT', rs.filter(r => r.res === 'int').length], ['PBU', rs.filter(r => r.res === 'pbu').length], ['Allowed', rs.filter(r => r.res === 'comp').length]
+  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  $('brk').hidden = true; $('sum').hidden = false; $('again').focus({ preventScroll: true });
 }
 function snap() {
   const R = G.rep;
   if (!R || R.phase !== 'ready') return;
-  R.phase = 'play'; R.t = 0;
-  if (!G.demo) { SFX.hike(); overlays(null); if (save.tut < 2) { save.tut++; persist(); } }
+  R.phase = 'live'; R.t = 0; R.frames = []; moveDefs(R, 0);
+  $('ov').hidden = true; chips(); cut(); marks();
 }
-function showResult(R) {
-  const L = G.lesson;
-  $('rT').className = 'rbig ' + R.res;
-  $('rT').textContent = R.res === 'int' ? `Picked off! +${R.pts}` : R.res === 'pbu' ? `Broken up. +${R.pts}` : 'Caught. Combo lost.';
-  $('rWhy').textContent = R.plain;
-  $('rCoach').textContent = R.coach; $('rCoach').hidden = true; $('rWhyB').hidden = false;
-  $('rNext').textContent = L.i >= L.n ? 'See results' : 'Next play';
-  overlays('res'); $('rNext').focus({ preventScroll: true });
-}
-function finish() {
-  const L = G.lesson, lv = L.lvl, pass = L.stops >= L.pass, st = pass ? (L.stops === L.n ? 3 : L.stops >= L.n - 1 ? 2 : 1) : 0;
-  save.stars[lv.id] = Math.max(save.stars[lv.id] || 0, st); save.best = Math.max(save.best, L.score); persist();
-  $('fT').textContent = pass ? `${lv.name}: cleared` : `${lv.name}: not yet`;
-  $('fS').innerHTML = '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i>';
-  $('fL').textContent = `${L.stops} of ${L.n} stopped · ${L.picks} picks · ${L.score.toLocaleString()} points` + (pass ? '' : ` · stop ${L.pass} to clear it`);
-  const nx = pass && L.idx < LV.length - 1;
-  $('fNext').hidden = !nx; G.lastIdx = L.idx;
-  overlays('fin'); renderLevels();
-  (nx ? $('fNext') : $('fAgain')).focus({ preventScroll: true });
-}
-function home() { renderLevels(); startDemo(); }
+function seek(t) { const R = G.rep; if (R.phase !== 'done') return; R.t = clamp(t, 0, R.tEnd); applyFrame(R); transport(); draw(); }
 
 // ---------- input ----------
-function aimAt(e) { const p = toField(e); G.aim = [clamp(p[0], 0.5, FW - 0.5), clamp(p[1], -8, 40)]; }
+$('mod').innerHTML = MODS.map((m, i) => `<option value="${i}">${m.name}</option>`).join('');
+$('mod').value = save.mod; $('spd').value = String(save.speed); $('teach').checked = save.teach; $('tele').checked = save.tele;
+$('mod').addEventListener('change', e => { save.mod = +e.target.value; persist(); newSession(); });
+$('spd').addEventListener('change', e => { save.speed = +e.target.value; persist(); });
+$('teach').addEventListener('change', e => { save.teach = e.target.checked; persist(); });
+$('tele').addEventListener('change', e => { save.tele = e.target.checked; persist(); draw(); });
+$('ov').addEventListener('click', snap);
+$('chips').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) commit(eligible(G.rep)[+b.dataset.i]); });
 cv.addEventListener('pointerdown', e => {
   const R = G.rep;
-  if (G.demo || !R || R.phase !== 'play') return;
-  G.drag = true; aimAt(e);
-  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
-  e.preventDefault();
+  if (!R || R.phase !== 'live') return;
+  const f = toField(e);
+  let best = null, bd = 4;
+  for (const p of eligible(R)) { const d = dist(pos(p, R.t), f); if (d < bd) { bd = d; best = p; } }
+  if (best) commit(best);
 });
-cv.addEventListener('pointermove', e => { if (G.drag) aimAt(e); });
-for (const ev of ['pointerup', 'pointercancel']) cv.addEventListener(ev, () => { G.drag = false; });
-$('snap').addEventListener('click', snap);
-$('cta').addEventListener('click', () => startLevel(G.ctaIdx));
-$('path').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) startLevel(+b.dataset.i); });
-$('coach').addEventListener('click', () => { save.coach = !save.coach; persist(); renderLevels(); });
-$('rNext').addEventListener('click', nextPlay);
-$('rWhyB').addEventListener('click', () => { $('rCoach').hidden = false; $('rWhyB').hidden = true; });
-$('fNext').addEventListener('click', () => startLevel(G.lastIdx + 1));
-$('fAgain').addEventListener('click', () => startLevel(G.lastIdx));
-$('fHome').addEventListener('click', home);
-$('quit').addEventListener('click', home);
-$('mute').addEventListener('click', () => { save.mute = !save.mute; persist(); hud(); });
+$('next').addEventListener('click', next);
+$('again').addEventListener('click', newSession);
+$('replay').addEventListener('click', () => { seek(0); G.playing = true; transport(); });
+$('reset').addEventListener('click', () => { save.st = {}; persist(); profile(); });
+$('tStart').addEventListener('click', () => { G.playing = false; seek(0); });
+$('tEnd').addEventListener('click', () => { G.playing = false; seek(G.rep.tEnd); });
+$('tBack').addEventListener('click', () => { G.playing = false; seek(G.rep.t - 0.1); });
+$('tFwd').addEventListener('click', () => { G.playing = false; seek(G.rep.t + 0.1); });
+$('tPlay').addEventListener('click', () => { const R = G.rep; if (R.t >= R.tEnd) seek(0); G.playing = !G.playing; transport(); });
+$('scr').addEventListener('input', e => { G.playing = false; seek(+e.target.value / 1000 * G.rep.tEnd); });
+function openRow(e) { const tr = e.target.closest('tr[data-i]'); if (!tr || G.rep.phase === 'live') return; const R = G.sess.reps[+tr.dataset.i]; if (R.phase === 'done') showView(R); }
+$('cut').addEventListener('click', openRow);
+$('cut').addEventListener('keydown', e => { if (e.key === 'Enter') openRow(e); });
 addEventListener('keydown', e => {
+  if (e.target.closest?.('select,input') || e.ctrlKey || e.metaKey || e.altKey) return;
   const R = G.rep;
-  if (G.demo || !R) return;
-  const k = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, 3], ArrowDown: [0, -3] }[e.key];
-  if (k && R.phase === 'play') { const b = G.aim || [R.you.x, R.you.y]; G.aim = [clamp(b[0] + k[0], 0.5, FW - 0.5), clamp(b[1] + k[1], -8, 40)]; e.preventDefault(); }
-  if (e.key === ' ' && R.phase === 'ready') { snap(); e.preventDefault(); }
+  if (!R) return;
+  if (/^[1-9]$/.test(e.key) && R.phase === 'live') { const p = eligible(R)[+e.key - 1]; if (p) { commit(p); e.preventDefault(); } return; }
+  if (e.key === ' ') { if (R.phase === 'ready') snap(); else if (R.phase === 'done') $('tPlay').click(); e.preventDefault(); return; }
+  if (R.phase !== 'done') return;
+  const k = { ArrowLeft: 'tBack', ArrowRight: 'tFwd', Home: 'tStart', End: 'tEnd', r: 'replay', R: 'replay' }[e.key];
+  if (k) { $(k).click(); e.preventDefault(); }
+  if ((e.key === 'n' || e.key === 'N' || e.key === 'Enter') && !e.target.closest?.('button,tr')) { next(); e.preventDefault(); }
 });
-
-function start(d) { load(d || {}); home(); requestAnimationFrame(loop); }
-const hot = window.claude?.hot;
-hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+newSession();
+requestAnimationFrame(loop);
 }
 </script>
 </body>
