@@ -3,817 +3,701 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ball Hawk</title>
-<meta name="claude:search" content="Ball Hawk is a film-room trainer for defensive backs. Procedurally generated pass plays run on an all-22 style top-down field. You play a defined position in Cover 3, Cover 2, Quarters or a middle-of-the-field safety role, key the right player and commit to the target. Your commit is timed against the quarterback's release and graded as anticipated, on time, late or wrong key. Cut-up list, transport controls, frame stepping, scrubber with snap, key, release and catch markers, telestrated routes and a per-module profile of read accuracy and decision timing.">
+<title>Ball Hawk · Playbook simulator</title>
+<meta name="claude:search" content="Ball Hawk is a playbook simulator for American football. Import your team's Hudl playbook with a bookmark, or open a saved playbook file, and every play card animates on a field: pre-snap motion, then routes, blocks and defensive movement, with play/pause, frame stepping, a scrubber, playback speed, zones, coach notes and per-position assignments. Everything runs in the browser.">
 <style>
-:root{color-scheme:dark;--bg:#0f1114;--panel:#171a1f;--panel2:#1d2127;--line:#2a2f37;--ink:#e7e9ec;--mute:#8d96a3;--acc:#4cb8ff;--good:#3ecf8e;--warn:#f5b84a;--bad:#ff6363;--def:#e5383b}
+:root{color-scheme:dark;--bg:#0f1114;--panel:#171a1f;--panel2:#1d2127;--line:#2a2f37;--ink:#e7e9ec;--mute:#8d96a3;--acc:#4cb8ff;--warn:#f5b84a;--bad:#ff6363}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.45 Inter,'Segoe UI',system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
-button,select{font:inherit;color:var(--ink)}
+button,select,input{font:inherit;color:var(--ink)}
 button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;min-height:34px;padding:0 12px;cursor:pointer;font-weight:600}
 button:hover:not(:disabled){border-color:#3a414c;background:#232830}
 button:disabled{opacity:.45;cursor:default}
 button.pri{background:var(--acc);border-color:var(--acc);color:#04121d}
-button:focus-visible,select:focus-visible,input:focus-visible,tr:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;min-height:34px;padding:0 8px}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select,input[type=search]{background:var(--panel2);border:1px solid var(--line);border-radius:6px;min-height:34px;padding:0 8px;width:100%}
+a{color:var(--acc)}
 .lab{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
-.app{display:grid;gap:10px;padding:10px;max-width:1480px;margin:auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "view" "side" "list"}
-@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"top top" "view side" "list side"}}
-@media(min-width:1240px){.app{grid-template-columns:340px minmax(0,1fr) 330px;grid-template-areas:"top top top" "list view side"}}
+.app{display:grid;gap:10px;padding:10px;max-width:1520px;margin:auto;grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "view" "lib" "side"}
+@media(min-width:900px){.app{grid-template-columns:300px minmax(0,1fr);grid-template-areas:"top top" "lib view" "lib side"}}
+@media(min-width:1280px){.app{grid-template-columns:300px minmax(0,1fr) 320px;grid-template-areas:"top top top" "lib view side"}}
 .top{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .brand{display:flex;align-items:baseline;gap:8px;margin-right:auto}
 .brand b{font-size:16px;letter-spacing:.12em}
 .brand span{color:var(--mute);font-size:13px}
-.top label{display:flex;align-items:center;gap:6px}
-.chk{cursor:pointer;user-select:none;min-height:34px}
-.chk input{accent-color:var(--acc);width:16px;height:16px}
-#full{display:none;color:var(--acc);font-weight:600;text-decoration:none}
+#full{display:none;font-weight:600;text-decoration:none}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.ph{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
-.list{grid-area:list;align-self:start}
-.tw{max-height:560px;overflow:auto}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:600;color:var(--mute);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
-td{padding:7px 6px;border-bottom:1px solid #22262d;white-space:nowrap}
-tbody tr{cursor:pointer}
-tbody tr:hover{background:#1f242b}
-tbody tr.on{background:#1b2a38;box-shadow:inset 3px 0 var(--acc)}
-tbody tr.pend{cursor:default;color:var(--mute)}
-td.num{text-align:right}
-.pill{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.04em}
-.g-ant{background:rgba(62,207,142,.16);color:var(--good)}.g-on{background:rgba(76,184,255,.16);color:var(--acc)}
-.g-late{background:rgba(245,184,74,.16);color:var(--warn)}.g-wrong,.g-none{background:rgba(255,99,99,.16);color:var(--bad)}
-.o-int{color:var(--good)}.o-pbu{color:var(--acc)}.o-comp{color:var(--bad)}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.pb{padding:10px 12px}
+.lib{grid-area:lib;align-self:start;display:flex;flex-direction:column}
+.src b{display:block}
+.src small{color:var(--mute)}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.row button{flex:1 1 auto}
+.msg{margin:8px 0 0;padding:8px 10px;border-radius:6px;background:#2a2312;border:1px solid #4d3d15;color:#f3dca6;font-size:13px}
+.msg.ok{background:#12281f;border-color:#1d4a36;color:#bfe9d3}
+.imp{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);font-size:13px}
+.imp ol{margin:0;padding-left:18px}
+.imp li{margin:4px 0}
+.imp p{margin:6px 0 0;color:var(--mute)}
+.bm{display:inline-block;padding:3px 10px;border-radius:5px;background:var(--acc);color:#04121d;font-weight:700;text-decoration:none;cursor:grab}
+.fl{display:grid;gap:6px;margin-top:10px}
+.plays{position:relative;max-height:640px;overflow:auto;border-top:1px solid var(--line)}
+.gh{position:sticky;top:0;display:flex;justify-content:space-between;padding:6px 12px;background:#14171b;border-bottom:1px solid var(--line);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.pl{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #22262d;border-radius:0;background:none;padding:7px 12px;min-height:0;font-weight:600}
+.pl small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.pl:hover{background:#1f242b}
+.pl.on{background:#1b2a38;box-shadow:inset 3px 0 var(--acc)}
+.empty{padding:12px;color:var(--mute)}
 .view{grid-area:view}
 .vbar{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between;padding:7px 12px;border-bottom:1px solid var(--line);font-size:13px}
 .vbar b{font-weight:600}
 .vwrap{position:relative;background:#0b0d10}
-canvas{display:block;width:100%;aspect-ratio:16/10;max-height:68vh;touch-action:manipulation;user-select:none;cursor:crosshair}
+canvas{display:block;width:100%;aspect-ratio:16/10;max-height:72vh;touch-action:manipulation;user-select:none}
 @media(max-width:640px){canvas{aspect-ratio:1/1.05}}
-.ov{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:rgba(10,12,15,.55);display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;padding:16px}
-.ov:hover:not(:disabled){background:rgba(10,12,15,.45)}
-.ov strong{font-size:20px}
-.ov em{font-style:normal;color:var(--mute);font-weight:400;max-width:44ch}
-.ov kbd,.k{display:inline-block;border:1px solid #3a414c;border-bottom-width:2px;border-radius:4px;padding:0 5px;font:600 11px/16px inherit;color:var(--ink);background:#20252c}
-.freeze{position:absolute;left:10px;top:10px;padding:5px 10px;border-radius:6px;background:rgba(245,184,74,.92);color:#1a1205;font-weight:700;font-size:13px}
+.dropov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(76,184,255,.18);border:2px dashed var(--acc);font-weight:700;font-size:18px;pointer-events:none}
 .tp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;border-top:1px solid var(--line)}
 .tp button{min-width:36px;padding:0 8px}
-.scrub{position:relative;flex:1 1 220px;padding:26px 0 16px}
+.tp select{width:auto}
+.scrub{position:relative;flex:1 1 220px;padding:16px 0 0}
 .scrub input{width:100%;accent-color:var(--acc);margin:0}
-.marks{position:absolute;left:8px;right:8px;top:0;height:26px;pointer-events:none}
+.marks{position:absolute;left:8px;right:8px;top:0;height:16px;pointer-events:none}
 .marks i{position:absolute;top:0;transform:translateX(-50%);font:700 9px/12px inherit;letter-spacing:.05em;font-style:normal;color:var(--mute)}
-.marks i{top:12px}.marks i.key{top:0}.marks i.you{top:42px}
-.marks i::after{content:"";position:absolute;left:50%;top:12px;width:1px;height:6px;background:currentColor}.marks i.key::after{height:18px}.marks i.you::after{top:-14px;height:12px}
-.marks i.key{color:var(--warn)}.marks i.rel{color:var(--ink)}.marks i.you{color:var(--def)}
-#tc{width:112px;text-align:right;color:var(--mute);font-size:12px}
+.marks i.snap{color:var(--warn)}
+#tc{width:76px;text-align:right;color:var(--mute);font-size:12px}
+.tg{display:flex;flex-wrap:wrap;gap:4px 12px}
+.chk{display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none;min-height:30px;font-size:13px}
+.chk input{accent-color:var(--acc);width:15px;height:15px}
 .side{grid-area:side;display:grid;gap:10px;align-content:start}
-.pb{padding:10px 12px}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0}
 .kv dt{color:var(--mute)}
 .kv dd{margin:0;font-weight:600}
-.rule{margin:8px 0 0;color:#c4cad3;font-size:13px;border-left:2px solid var(--warn);padding-left:8px}
-.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin-top:8px}
-.chips button{display:grid;justify-items:start;text-align:left;min-height:46px;padding:4px 8px;gap:0}
-.chips b{font-size:16px}
-.chips small{color:var(--mute);font-weight:400;font-size:11px}
-.chips .k{position:absolute;margin-left:62px;margin-top:-2px}
-.chips button{position:relative}
-.chips button.pickd{border-color:var(--def);box-shadow:inset 0 0 0 1px var(--def)}
-.chips button.right{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
-.hint{color:var(--mute);font-size:12px;margin:8px 0 0}
-.gr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-.gr .pill{font-size:13px;padding:3px 9px}
-.gr b{font-size:18px}
-.met{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px}
-.met div{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
-.met dt{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
-.met dd{margin:0;font-weight:700;font-size:15px}
-.cp{margin:0;color:#c4cad3;font-size:13px}
-.rt{margin:8px 0 0;padding:0;list-style:none;font-size:12px;color:var(--mute);columns:2;column-gap:12px}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.bar{height:6px;background:#262b33;border-radius:3px;overflow:hidden;margin-top:3px}
-.bar i{display:block;height:100%;background:var(--good)}
-.prof td{padding:6px 6px}.prof th{padding:5px 6px}
-.prof tbody tr{cursor:default}
-.embed .app{padding:0;gap:8px}
-.embed .brand span,.embed .list .tw{max-height:none}
+.desc{margin:8px 0 0;color:#c4cad3}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;color:var(--mute);font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid #22262d;vertical-align:top}
+.asg{position:relative;max-height:520px;overflow:auto}
+.asg .a{padding:8px 12px;border-bottom:1px solid #22262d}
+.asg .a.on{background:#1b2a38;box-shadow:inset 3px 0 var(--acc)}
+.asg b{display:block;margin-bottom:2px}
+.asg p{margin:2px 0 0;font-size:13px;color:#c4cad3;white-space:pre-line}
+.asg span{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-right:4px}
+.notes{margin:0;padding:8px 12px 10px 30px}
+.notes li{margin:4px 0;white-space:pre-line;color:#c4cad3}
+.foc{margin:0;color:#c4cad3}
+.embed .app{padding:0;gap:8px;grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "view" "lib"}
 .embed #full{display:inline}
-.embed .list,.embed #profBox,.embed .hint,.embed .rule{display:none}
+.embed .side,.embed .imports,.embed .fl{display:none}
+.embed .plays{max-height:none}
 .embed canvas{max-height:none;aspect-ratio:5/4}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>if (/[?&]embed/.test(location.search)) document.documentElement.classList.add('embed');</script>
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <div class="brand"><b>BALL HAWK</b><span>Film room · DB reads</span></div>
-    <label><span class="lab">Module</span><select id="mod"></select></label>
-    <label><span class="lab">Speed</span><select id="spd"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1.0×</option></select></label>
-    <label class="chk"><input type="checkbox" id="teach"> Freeze at key</label>
-    <label class="chk"><input type="checkbox" id="tele" checked> Telestration</label>
-    <a id="full" href="./" target="_blank" rel="noopener">Full screen ↗</a>
+    <div class="brand"><b>BALL HAWK</b><span>Playbook simulator</span></div>
+    <a id="full" href="./" target="_blank" rel="noopener">Open full simulator ↗</a>
   </header>
+
+  <aside class="box lib" aria-label="Playbook">
+    <div class="ph"><span class="lab">Playbook</span><span class="lab" id="srcN"></span></div>
+    <div class="pb">
+      <div class="src"><b id="srcT"></b><small id="srcS"></small></div>
+      <div class="imports">
+        <div class="row"><button class="pri" id="impB" aria-expanded="false">Import from Hudl</button><button id="openB">Open file</button></div>
+        <input type="file" id="file" accept=".json,.html,.htm,application/json,text/html" hidden>
+        <div class="imp" id="imp" hidden>
+          <ol>
+            <li>Drag <a id="bm" class="bm" href="#">Send to Ball Hawk</a> to your bookmarks bar.</li>
+            <li>On hudl.com, open <b>Playbook</b> (the page that lists your installs).</li>
+            <li>Click the bookmark. Every install opens here, read with your own Hudl login. Nothing is uploaded anywhere.</li>
+          </ol>
+          <p>Have a file from the bookmark or from Save as HTML? Use Open file, or drop it on the field.</p>
+        </div>
+        <div class="row"><button id="saveB">Save as HTML</button><button id="forget">Show samples</button></div>
+        <p class="msg" id="msg" role="status" hidden></p>
+      </div>
+      <div class="fl">
+        <label><span class="lab">Install</span> <select id="inst"></select></label>
+        <input type="search" id="q" placeholder="Filter plays" aria-label="Filter plays">
+      </div>
+    </div>
+    <div class="plays" id="plays"></div>
+  </aside>
 
   <section class="box view" aria-label="Play viewer">
     <div class="vbar"><b id="vt"></b><span id="vs"></span></div>
-    <div class="vwrap">
-      <canvas id="field" aria-label="All-22 style top-down view. Offense in white at the bottom, defense in dark, your player in red."></canvas>
-      <button class="ov" id="ov"><strong id="ovT"></strong><em id="ovS"></em><span><kbd>Space</kbd> snap</span></button>
-      <div class="freeze" id="frz" hidden>KEY: make your read</div>
+    <div class="vwrap" id="drop">
+      <canvas id="field" aria-label="Play diagram animated on a field"></canvas>
+      <div class="dropov" id="dropov" hidden>Drop playbook file to open</div>
     </div>
     <div class="tp">
-      <button id="tStart" title="To snap (Home)" aria-label="To snap">⏮</button>
+      <button id="tStart" title="To start (Home)" aria-label="To start">⏮</button>
       <button id="tBack" title="Back 0.1 s (←)" aria-label="Back one frame">◀︎</button>
       <button id="tPlay" title="Play / pause (Space)" aria-label="Play">▶</button>
       <button id="tFwd" title="Forward 0.1 s (→)" aria-label="Forward one frame">▶︎</button>
       <button id="tEnd" title="To end (End)" aria-label="To end">⏭</button>
       <div class="scrub"><div class="marks" id="marks"></div><input type="range" id="scr" min="0" max="1000" value="0" aria-label="Scrub play"></div>
-      <span id="tc">0.00 s</span>
+      <span id="tc"></span>
+      <select id="spd" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <div class="tg">
+        <label class="chk"><input type="checkbox" id="oRoutes" checked> Routes</label>
+        <label class="chk"><input type="checkbox" id="oZones" checked> Zones</label>
+        <label class="chk"><input type="checkbox" id="oNotes" checked> Notes</label>
+        <label class="chk"><input type="checkbox" id="oLoop"> Loop</label>
+      </div>
     </div>
   </section>
 
   <aside class="side">
-    <section class="box" aria-label="Assignment">
-      <div class="ph"><span class="lab">Assignment</span><span id="aCov" class="lab"></span></div>
-      <div class="pb">
-        <dl class="kv"><dt>Position</dt><dd id="aPos"></dd><dt>Zone</dt><dd id="aZone"></dd><dt>Key</dt><dd id="aKey"></dd></dl>
-        <p class="rule" id="aRule"></p>
-      </div>
+    <section class="box" aria-label="Play details">
+      <div class="ph"><span class="lab">Play</span><span class="lab" id="pGrp"></span></div>
+      <div class="pb"><dl class="kv" id="tags"></dl><p class="desc" id="desc" hidden></p></div>
     </section>
-    <section class="box" aria-label="Your read" id="readBox">
-      <div class="ph"><span class="lab">Commit to target</span><span class="lab" id="rState"></span></div>
-      <div class="pb">
-        <div class="chips" id="chips"></div>
-        <p class="hint">Click a receiver on the field or press his number. Your commit is timed against the release.</p>
-      </div>
+    <section class="box" aria-label="Selected player">
+      <div class="ph"><span class="lab">Player</span></div>
+      <div class="pb"><p class="foc" id="foc">Click a player on the field to follow his path.</p></div>
     </section>
-    <section class="box" aria-label="Breakdown" id="brk" hidden>
-      <div class="ph"><span class="lab">Breakdown</span><span class="lab" id="bN"></span></div>
-      <div class="pb">
-        <div class="gr" id="bG"></div>
-        <dl class="met" id="bM"></dl>
-        <p class="cp" id="bC"></p>
-        <ul class="rt" id="bR"></ul>
-        <div class="row"><button class="pri" id="next">Next rep <span class="k">N</span></button><button id="replay">Replay <span class="k">R</span></button></div>
-      </div>
+    <section class="box" id="asgBox" aria-label="Assignments">
+      <div class="ph"><span class="lab">Assignments</span></div>
+      <div class="asg" id="asg"></div>
     </section>
-    <section class="box" aria-label="Session summary" id="sum" hidden>
-      <div class="ph"><span class="lab">Session complete</span><span class="lab" id="sN"></span></div>
-      <div class="pb">
-        <dl class="met" id="sM"></dl>
-        <div class="row"><button class="pri" id="again">New session</button></div>
-      </div>
-    </section>
-    <section class="box" aria-label="Profile" id="profBox">
-      <div class="ph"><span class="lab">Profile · all sessions</span><button id="reset" style="min-height:26px;font-size:12px">Reset</button></div>
-      <table class="prof"><thead><tr><th>Module</th><th class="num">Reps</th><th>Read</th><th class="num">Antic.</th><th class="num">Med Δt</th></tr></thead><tbody id="prof"></tbody></table>
+    <section class="box" id="noteBox" aria-label="Coach notes">
+      <div class="ph"><span class="lab">Coach notes</span></div>
+      <ol class="notes" id="notes"></ol>
     </section>
   </aside>
-
-  <section class="box list" aria-label="Cut-up">
-    <div class="ph"><span class="lab">Cut-up</span><span class="lab" id="cN"></span></div>
-    <div class="tw"><table><thead><tr><th>#</th><th>Pers</th><th>Target</th><th>Read</th><th class="num">Δt</th><th>Res</th></tr></thead><tbody id="cut"></tbody></table></div>
-  </section>
 </div>
 <script>
 {
 const $ = id => document.getElementById(id);
-const FW = 53.33, MID = FW / 2, HL = 20, HR = FW - 20, SPD = 7, REL = 0.15, YS = 7.6, KEY = 'ballhawk.film.v1', N_REPS = 10;
-const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const EMBED = document.documentElement.classList.contains('embed');
+const FIELD_W = 532, CENTER = 266, YD = FIELD_W / 53.333, STORE = 'ballhawk.playbook.v1';
+const HOME = 'https://raiyaanlikesbread.tech/ball-hawk/';
+const HUDL = /^https:\/\/([a-z0-9-]+\.)*hudl\.com$/;
 
-const ROUTES = {
-  go: { p: [[-0.8, 6], [-0.8, 46]], n: 'go' },
-  seam: { p: [[0.4, 6], [0.9, 46]], n: 'seam' },
-  post: { p: [[0, 11], [16, 38]], n: 'post' },
-  corner: { p: [[0, 10], [-16, 30]], n: 'corner' },
-  wheel: { p: [[-4, 1.5], [-8, 4.5], [-8.5, 8], [-8.5, 46]], n: 'wheel' },
-  out: { p: [[0, 5.5], [-30, 5.5]], n: 'quick out' },
-  flat: { p: [[-3, 1.5], [-30, 4]], n: 'flat' },
-  hitch: { p: [[0, 6], [0.6, 4.8]], n: 'hitch', stop: 1 },
-  curl: { p: [[0, 10], [1.2, 8.6]], n: 'curl', stop: 1 },
-  slant: { p: [[0, 2.5], [30, 22]], n: 'slant' },
-  dig: { p: [[0, 10], [40, 10]], n: 'dig' },
-  drag: { p: [[0, 1.5], [40, 5]], n: 'drag' },
-  rbflat: { p: [[-3, 2], [-12, 5.5], [-30, 6.5]], n: 'flat' },
-  rbwheel: { p: [[-5, 1], [-13, 3.5], [-14.5, 8], [-14.5, 46]], n: 'wheel' },
-  check: { p: [[1.5, 1], [2, 8.5]], n: 'check-down', stop: 1 }
-};
-const POOL = {
-  wide: ['go', 'hitch', 'slant', 'out', 'curl', 'dig', 'post'],
-  slot: ['seam', 'wheel', 'corner', 'flat', 'drag', 'out', 'hitch'],
-  te: ['seam', 'flat', 'drag', 'corner', 'out']
-};
-const KINDS = { 1: [['wide']], 2: [['wide', 'slot'], ['wide', 'te']], 3: [['wide', 'slot', 'slot'], ['wide', 'slot', 'te']] };
+// a clean copy of this page, used by Save as HTML
+const TEMPLATE = (() => {
+  const c = document.documentElement.cloneNode(true);
+  c.removeAttribute('class');
+  c.querySelector('#pb-data')?.remove();
+  return '<!DOCTYPE html>\n' + c.outerHTML;
+})();
 
-function rec(side, kind, d, y, letter) {
-  return { side, kind, d, letter, x0: side === 'L' ? d : FW - d, y0: y, route: null, path: null, stop: 0, num: 0, dir: side === 'L' ? 1 : -1 };
+// ---------- sample plays (made up, in Hudl's play-card format) ----------
+const P = (id, label, x, y, type = 'circle') => ({ id, label, type, color: null, location: { x, y } });
+const seg = (sx, sy, pts, style = 'solid', mode = 'straight') => ({ start: { x: sx, y: sy }, points: pts.map(([x, y]) => ({ x, y })), style, mode });
+const R = (playerId, endCap, ...segments) => ({ playerId, endCap, segments });
+const OL = [P(1, 'LT', 224, 810), P(2, 'LG', 245, 810), P(3, 'C', 266, 810, 'square'), P(4, 'RG', 287, 810), P(5, 'RT', 308, 810)];
+const SAMPLE = {
+  name: 'Sample plays', sample: true,
+  installs: [{
+    name: 'Samples', type: 'Offensive',
+    groups: [{
+      name: 'Quick look', plays: [
+        {
+          id: 's1', data: { 'OFF FORM': 'TRIPS RT', 'OFF PLAY': 'Y CROSS', 'DEF FRONT': '4-3 OVER', 'COVERAGE': 'COVER 3' },
+          field: { los: 800, isOffenseView: true },
+          players: [...OL, P(6, 'QB', 266, 850), P(7, 'RB', 296, 850), P(8, 'X', 40, 805), P(9, 'Y', 370, 815), P(10, 'H', 420, 815), P(11, 'Z', 480, 805),
+            P(21, 'E', 205, 788, 'triangle'), P(22, 'T', 255, 788, 'triangle'), P(23, 'N', 282, 788, 'triangle'), P(24, 'E', 322, 788, 'triangle'),
+            P(25, 'W', 205, 752, 'triangle'), P(26, 'M', 266, 750, 'triangle'), P(27, 'S', 335, 752, 'triangle'),
+            P(28, 'C', 40, 730, 'triangle'), P(29, 'C', 480, 730, 'triangle'), P(30, 'SS', 405, 700, 'triangle'), P(31, 'FS', 266, 640, 'triangle')],
+          defIds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+          routes: [
+            R(1, 'block', seg(224, 812, [[214, 830]])), R(2, 'block', seg(245, 812, [[242, 830]])), R(3, 'block', seg(266, 812, [[266, 830]])),
+            R(4, 'block', seg(287, 812, [[290, 830]])), R(5, 'block', seg(308, 812, [[318, 830]])),
+            R(6, 'none', seg(266, 852, [[266, 880]], 'dashed')),
+            R(7, 'arrow', seg(296, 852, [[320, 822], [345, 802], [400, 792]], 'solid', 'curve')),
+            R(8, 'arrow', seg(40, 803, [[40, 700]]), seg(40, 700, [[150, 580]])),
+            R(9, 'arrow', seg(370, 813, [[360, 760]]), seg(360, 760, [[90, 690]])),
+            R(10, 'arrow', seg(420, 813, [[420, 720]]), seg(420, 720, [[500, 650]])),
+            R(11, 'arrow', seg(480, 803, [[480, 520]])),
+            R(21, 'arrow', seg(205, 786, [[212, 830]])), R(22, 'arrow', seg(255, 786, [[252, 815]])), R(23, 'arrow', seg(282, 786, [[285, 815]])), R(24, 'arrow', seg(322, 786, [[318, 830]])),
+            R(25, 'arrow', seg(205, 750, [[150, 715]])), R(26, 'arrow', seg(266, 748, [[270, 700]])), R(27, 'arrow', seg(335, 750, [[385, 712]])),
+            R(28, 'arrow', seg(40, 728, [[58, 590]])), R(29, 'arrow', seg(480, 728, [[470, 590]])), R(30, 'arrow', seg(405, 698, [[455, 760]])), R(31, 'arrow', seg(266, 638, [[266, 585]]))
+          ],
+          zones: [{ id: 1, type: 'ellipse', color: 'blue', location: { x: 75, y: 585 }, size: { width: 130, height: 80 } }, { id: 2, type: 'ellipse', color: 'blue', location: { x: 266, y: 570 }, size: { width: 140, height: 80 } }, { id: 3, type: 'ellipse', color: 'blue', location: { x: 457, y: 585 }, size: { width: 130, height: 80 } }],
+          cardNotes: [{ id: 1, location: { x: 110, y: 905 }, label: 'Hot vs. Will pressure: Y sits in the void.' }],
+          assignments: [
+            { position: 'QB', passResponsibility: 'Read FS. Post, then cross, then check-down.' }, { position: 'X', passResponsibility: 'Post. Stem vertical to 10 yd.' },
+            { position: 'Y', passResponsibility: 'Cross at 12 yd, settle in zone.' }, { position: 'H', passResponsibility: 'Corner at 8 yd.' },
+            { position: 'Z', passResponsibility: 'Go. Clear the corner.' }, { position: 'RB', passResponsibility: 'Check A-gap pressure, then release to the flat.' }
+          ]
+        },
+        {
+          id: 's2', data: { 'OFF FORM': 'ACE', 'OFF PLAY': 'JET SWEEP LT', 'DEF FRONT': '4-3 UNDER' },
+          field: { los: 800, isOffenseView: true },
+          players: [...OL, P(6, 'QB', 266, 828), P(7, 'RB', 266, 862), P(8, 'X', 40, 805), P(9, 'Y', 330, 810, 'square'), P(10, 'H', 420, 815), P(11, 'Z', 480, 805),
+            P(21, 'E', 200, 788, 'triangle'), P(22, 'T', 232, 788, 'triangle'), P(23, 'N', 278, 788, 'triangle'), P(24, 'E', 338, 788, 'triangle'),
+            P(25, 'W', 210, 752, 'triangle'), P(26, 'M', 270, 750, 'triangle'), P(27, 'S', 340, 752, 'triangle'),
+            P(28, 'C', 40, 730, 'triangle'), P(29, 'C', 480, 730, 'triangle'), P(30, 'SS', 395, 700, 'triangle'), P(31, 'FS', 266, 640, 'triangle')],
+          defIds: [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+          routes: [
+            R(10, 'arrow', seg(420, 815, [[300, 822]], 'squiggly'), seg(300, 822, [[262, 826], [190, 818], [100, 790], [62, 720]], 'solid', 'curve')),
+            R(6, 'none', seg(266, 830, [[256, 842]], 'dashed')),
+            R(7, 'arrow', seg(266, 864, [[300, 822]], 'dashed')),
+            R(1, 'block', seg(224, 812, [[200, 794]])), R(2, 'block', seg(245, 812, [[222, 794]])), R(3, 'block', seg(266, 812, [[244, 794]])),
+            R(4, 'block', seg(287, 812, [[266, 794]])), R(5, 'block', seg(308, 812, [[288, 794]])), R(9, 'block', seg(330, 812, [[300, 790]])),
+            R(8, 'block', seg(40, 803, [[40, 758]])), R(11, 'block', seg(480, 803, [[400, 712]]))
+          ],
+          zones: [],
+          cardNotes: [{ id: 1, location: { x: 380, y: 905 }, label: 'Snap the ball as H crosses the RG.' }],
+          assignments: [
+            { position: 'H', runResponsibility: 'Jet motion, take the handoff at full speed, bend it to the sideline.' },
+            { position: 'QB', runResponsibility: 'Hand off to H, fake the dive to RB.' }, { position: 'RB', runResponsibility: 'Dive fake through the A gap.' },
+            { position: 'X', runResponsibility: 'Stalk the corner.' }, { position: 'OL', runResponsibility: 'Reach left. Overtake on combos.' }
+          ]
+        }
+      ]
+    }]
+  }]
+};
+
+// ---------- importing ----------
+function fromCard(c) {
+  return {
+    id: c.id, data: c.data || {}, description: c.description || '', field: c.field || { los: 800, isOffenseView: true },
+    players: (c.players || []).filter(p => p && p.location), defIds: c.defIds || (c.defensivePlayers || []).map(p => p.id),
+    routes: c.routes || [], zones: c.zones || [], cardNotes: c.cardNotes || [], assignments: c.assignments || []
+  };
 }
-function setRoute(p, name, dir) {
-  const r = ROUTES[name], s = dir ?? (p.side === 'L' ? 1 : -1);
-  p.route = name; p.stop = !!r.stop; p.dir = s;
-  const pts = [[p.x0, p.y0]];
-  for (const [dx, dy] of r.p) pts.push([clamp(p.x0 + s * dx, 1, FW - 1), p.y0 + dy]);
+function fromInstall(inst, cards) {
+  const byId = new Map(cards.map(c => [c.id, fromCard(c)])), used = new Set();
+  const groups = (inst.groups || []).map(g => ({ name: g.name, plays: g.ids.map(id => (used.add(id), byId.get(id))).filter(Boolean) }));
+  const rest = [...byId.values()].filter(p => !used.has(p.id));
+  if (rest.length) groups.push({ name: groups.length ? 'Other plays' : 'Plays', plays: rest });
+  return { name: inst.name, type: inst.type, groups: groups.filter(g => g.plays.length) };
+}
+function normalize(j) {
+  if (j && j.format === 'ballhawk-playbook' && Array.isArray(j.installs))
+    return { name: j.name || 'Hudl playbook', installs: j.installs.map(i => fromInstall({ name: i.name, type: i.type, groups: [...(i.groups || []), ...(i.loose?.length ? [{ name: 'Plays', ids: i.loose }] : [])] }, i.plays || [])).filter(i => i.groups.length), raw: j };
+  if (j && j.install && Array.isArray(j.playCards)) {
+    const n = j.install;
+    const inst = { name: n.name, type: n.type, groups: [...(n.installPlayCardGroups || []).map(g => ({ name: g.name, ids: (g.playCards || []).map(c => c.playCardId) })), { name: 'Plays', ids: (n.installPlayCards || []).map(c => c.playCardId) }] };
+    const raw = { format: 'ballhawk-playbook', version: 1, installs: [{ name: n.name, type: n.type, groups: inst.groups, plays: j.playCards.map(fromCard) }] };
+    return { name: n.name, installs: [fromInstall(inst, j.playCards)], raw };
+  }
+  return null;
+}
+function readText(text) {
+  const t = text.trim();
+  if (t.startsWith('{')) {
+    const lib = normalize(JSON.parse(t));
+    if (lib && lib.installs.length) return { lib };
+    return { err: 'That file is JSON, but it has no play cards in it.' };
+  }
+  const own = t.match(/<script type="application\/json" id="pb-data">([\s\S]*?)<\/script>/);
+  if (own) { const lib = normalize(JSON.parse(own[1])); if (lib) return { lib }; }
+  const k = t.indexOf('window.__hudlEmbed=');
+  if (k >= 0) {
+    try {
+      const body = t.slice(k + 19, t.indexOf('<\/script>', k)).trim().replace(/;\s*$/, '');
+      const inst = JSON.parse(body)?.data?.pageModel?.sharedInstalls || [];
+      const n = inst.reduce((s, i) => s + (i.allInstallPlayCardIds || []).length, 0);
+      return { err: `This is a page saved from Hudl. It lists ${inst.length} installs and ${n} plays, but Hudl doesn't save the play drawings in the page. Use Import from Hudl instead: the bookmark reads the drawings straight from Hudl.` };
+    } catch (e) { return { err: 'This looks like a saved Hudl page, but its playbook data could not be read.' }; }
+  }
+  return { err: 'No playbook found in this file. Open a file made by the Send to Ball Hawk bookmark or by Save as HTML.' };
+}
+function msg(text, ok) { $('msg').textContent = text; $('msg').className = 'msg' + (ok ? ' ok' : ''); $('msg').hidden = !text; }
+async function openFile(f) {
+  if (!f) return;
+  if (f.size > 40e6) return msg('That file is too large to be a playbook.');
+  try {
+    const r = readText(await f.text());
+    if (r.err) return msg(r.err);
+    useLib(r.lib, true);
+    msg(`Opened ${f.name}.`, true);
+  } catch (e) { msg('Could not read that file: ' + e.message); }
+}
+function remember(lib) {
+  try { localStorage.setItem(STORE, JSON.stringify(lib.raw)); }
+  catch (e) { msg('Opened, but it is too large to remember on this device. Use Save as HTML to keep a copy.'); }
+}
+
+// the bookmarklet: runs on hudl.com, reads every install with the user's own session, hands it to this page
+function bookmarklet() {
+  const sim = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : HOME;
+  const code = `(async()=>{const S=${JSON.stringify(sim)},O=new URL(S).origin,e=window.__hudlEmbed&&window.__hudlEmbed.data;` +
+    `if(!/(^|\\.)hudl\\.com$/.test(location.hostname)||!e||!e.pageModel||!e.pageModel.sharedInstalls){alert('Open Playbook on hudl.com (the page that lists your installs), then click this bookmark again.');return}` +
+    `const w=window.open(S+'#import','_blank');let ok=false;const on=m=>{if(m.origin===O&&m.data==='ballhawk-ready')ok=true};addEventListener('message',on);` +
+    `try{const u=e.services.athletePlaybook.installWithPlays,out={format:'ballhawk-playbook',version:1,exported:new Date().toISOString(),installs:[]};` +
+    `for(const i of e.pageModel.sharedInstalls){const j=await(await fetch(u+'?installId='+encodeURIComponent(i.installId),{credentials:'same-origin'})).json(),n=j.install;` +
+    `out.installs.push({name:n.name,type:n.type,groups:(n.installPlayCardGroups||[]).map(g=>({name:g.name,ids:(g.playCards||[]).map(c=>c.playCardId)})),loose:(n.installPlayCards||[]).map(c=>c.playCardId),` +
+    `plays:j.playCards.map(c=>({id:c.id,data:c.data,description:c.description,field:c.field,players:c.players,defIds:(c.defensivePlayers||[]).map(p=>p.id),routes:c.routes,zones:c.zones,cardNotes:c.cardNotes,assignments:c.assignments}))})}` +
+    `for(let k=0;k<60&&!ok;k++)await new Promise(r=>setTimeout(r,250));` +
+    `if(w&&ok){w.postMessage(out,O)}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='hudl-playbook.json';a.click();alert('Saved hudl-playbook.json. Open it in Ball Hawk with Open file.')}` +
+    `}catch(x){alert('Could not read the playbook: '+x.message)}finally{removeEventListener('message',on)}})()`;
+  return 'javascript:' + encodeURIComponent(code);
+}
+addEventListener('message', e => {
+  if (!HUDL.test(e.origin) || !e.data || e.data.format !== 'ballhawk-playbook') return;
+  const lib = normalize(e.data);
+  if (!lib || !lib.installs.length) return msg('Hudl sent a playbook with no plays in it.');
+  useLib(lib, true);
+  const n = lib.installs.reduce((s, i) => s + i.groups.reduce((a, g) => a + g.plays.length, 0), 0);
+  msg(`Imported ${lib.installs.length} installs and ${n} plays from Hudl.`, true);
+});
+
+// ---------- simulation ----------
+function catmull(P) {
+  if (P.length < 3) return P;
+  const out = [P[0]];
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)];
+    for (let k = 1; k <= 10; k++) {
+      const t = k / 10, t2 = t * t, t3 = t2 * t, f = j => 0.5 * (2 * b[j] + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t3);
+      out.push([f(0), f(1)]);
+    }
+  }
+  return out;
+}
+function segPts(s) {
+  const P = [[s.start.x, s.start.y], ...(s.points || []).map(p => [p.x, p.y])];
+  return s.mode === 'curve' ? catmull(P) : P;
+}
+function mkPath(pts) {
   const L = [0];
   for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  p.path = { pts, L };
+  return { pts, L, len: L[L.length - 1] };
 }
-function pos(p, t) {
-  if (t < 0 || !p.path) return [p.x0, p.y0];
-  const s = Math.max(0, t - REL) * (p.kind === 'rb' ? 6.4 : SPD), { pts, L } = p.path;
-  if (s >= L[L.length - 1]) return pts[pts.length - 1].slice();
+function at(path, s) {
+  const { pts, L } = path;
+  if (s <= 0) return pts[0];
+  if (s >= path.len) return pts[pts.length - 1];
   let i = 1;
   while (L[i] < s) i++;
   const f = (s - L[i - 1]) / ((L[i] - L[i - 1]) || 1);
   return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
 }
-function number(recs) {
-  for (const s of ['L', 'R']) recs.filter(p => p.side === s).sort((a, b) => a.d - b.d).forEach((p, i) => p.num = i + 1);
-}
-function formation(nL, nR, rb, bx) {
-  const P = [], letters = ['H', 'F', 'A'];
-  let te = false;
-  for (const side of ['L', 'R']) {
-    const n = side === 'L' ? nL : nR;
-    if (!n) continue;
-    const k = pick(KINDS[n].filter(a => !(te && a.includes('te'))));
-    if (k.includes('te')) te = true;
-    const bd = side === 'L' ? bx : FW - bx, box = bd - 5.3, wd = n === 3 ? rnd(4.5, 6.5) : rnd(5.5, 9), ds = [wd];
-    if (n === 2) ds.push(k[1] === 'te' ? box : wd + (box - 1.5 - wd) * rnd(0.45, 0.6));
-    if (n === 3) {
-      if (k[2] === 'te') ds.push(wd + (box - wd) * 0.5, box);
-      else { const lim = box - 1; ds.push(wd + (lim - wd) * 0.38, wd + (lim - wd) * 0.76); }
+const OLINE = /^(LT|LG|C|RG|RT|OL|T|G|OT|OG)$/i;
+function build(p) {
+  const def = new Set(p.defIds || []), los = p.field.los ?? 800;
+  const players = p.players.map(q => ({ ...q, x: q.location.x, y: q.location.y, def: def.has(q.id) || q.type === 'triangle' }));
+  const byId = new Map(players.map(q => [q.id, q]));
+  const routes = [], seen = new Set();
+  for (const r of p.routes) {
+    const pl = byId.get(r.playerId);
+    if (!pl || !r.segments?.length) continue;
+    let mo = true;
+    const segs = r.segments.filter(s => s && s.start).map(s => { const motion = mo && s.style === 'squiggly'; if (!motion) mo = false; return { pts: segPts(s), style: s.style, motion }; });
+    if (!segs.length) continue;
+    const rt = { pl, segs, cap: r.endCap, def: pl.def };
+    if (!seen.has(pl.id)) {
+      seen.add(pl.id);
+      const all = [[pl.x, pl.y]];
+      let mEnd = 0;
+      for (const g of segs) { for (const q of g.pts) all.push(q); if (g.motion) mEnd = all.length - 1; }
+      rt.path = mkPath(all); rt.Lm = rt.path.L[mEnd];
+      const ol = OLINE.test(pl.label || '') || (!pl.def && Math.abs(pl.y - los) < 20 && Math.abs(pl.x - CENTER) < 60);
+      rt.v = (pl.def ? 6 : r.endCap === 'block' ? (ol ? 2.8 : 4.8) : 6.8) * YD;
+      rt.vm = 4.5 * YD;
+      pl.route = rt;
     }
-    k.forEach((kd, i) => P.push(rec(side, kd, ds[i],
-      kd === 'te' ? -0.6 : kd === 'wide' ? (side === 'L' ? -0.6 : -1.2) : -1.4,
-      kd === 'wide' ? (side === 'L' ? 'X' : 'Z') : kd === 'te' ? 'Y' : letters.shift())));
+    routes.push(rt);
   }
-  if (rb) { const p = rec('C', 'rb', 0, -7.2, 'R'); p.x0 = bx; P.push(p); }
-  return P;
+  const movers = routes.filter(r => r.path);
+  const Tm = Math.max(0, ...movers.map(r => r.Lm / r.vm));
+  const Tend = Tm + Math.max(1, ...movers.map(r => (r.path.len - r.Lm) / r.v)) + 0.6;
+  return { p, players, routes, Tm, Tend, los };
 }
-function D(x, y, lx, ly, sp = 4.5, you = 0) {
-  x = clamp(x, 1.5, FW - 1.5); lx = clamp(lx, 1.5, FW - 1.5);
-  return { x, y, x0: x, y0: y, lx, ly, sp, you: !!you, vx: 0, vy: 0 };
+function travelled(rt, t, S) {
+  if (t < S.Tm) return clamp((t - (S.Tm - rt.Lm / rt.vm)) * rt.vm, 0, rt.Lm);
+  return Math.min(rt.path.len, rt.Lm + (t - S.Tm) * rt.v);
 }
-function shell(type, recs, bx) {
-  const w = s => recs.find(p => p.side === s && p.num === 1);
-  const xl = w('L') ? w('L').x0 : 9, xr = w('R') ? w('R').x0 : FW - 9;
-  const d = [D(bx - 4.4, 1, bx - 4, 0.55, 0.5), D(bx - 1.5, 1, bx - 1.3, 0.55, 0.5), D(bx + 1.5, 1, bx + 1.3, 0.55, 0.5), D(bx + 4.4, 1, bx + 4, 0.55, 0.5)];
-  if (type === 'c2') d.push(D(xl + 1, 5, xl + 1.6, 5.5, 3, 1), D(xr - 1, 5, xr - 1.6, 5.5, 3), D(bx - 10, 12, bx - 13, 20), D(bx + 10, 12, bx + 13, 20), D(bx - 5, 4.5, bx - 8, 8.5), D(bx, 4.5, bx, 11), D(bx + 5, 4.5, bx + 8, 8.5));
-  else if (type === 'c4') d.push(D(xl + 0.5, 7, xl + 0.5, 13, 3.5), D(xr - 0.5, 7, xr - 0.5, 13, 3.5), D(bx - 8, 10, bx - 9, 12.5, 2.5, 1), D(bx + 8, 10, bx + 9, 12.5, 2.5), D(bx - 5, 4.5, bx - 8, 8.5), D(bx, 4.5, bx, 8.5), D(bx + 5, 4.5, bx + 8, 8.5));
-  else d.push(D(xl + 1, 7, xl + 2, 17, 4, type === 'c3'), D(xr - 1, 7, xr - 2, 17, 4), D(bx, 13, bx, 16, 3, type === 'qb'), D(bx - 9, 6, bx - 13, 9), D(bx - 3.5, 4.5, bx - 4, 9), D(bx + 3.5, 4.5, bx + 5, 9), D(bx + 9.5, 5.5, bx + 13, 9));
-  return d;
-}
-const tag = p => p.kind === 'rb' ? 'the back' : `#${p.num} ${p.letter}`;
-const rn = p => p.route ? ROUTES[p.route].n : 'block';
-const cap1 = s => s[0].toUpperCase() + s.slice(1);
-const lines = ps => ps.map(p => `${cap1(tag(p))} ran a ${rn(p)}.`).join(' ');
-function catchT(p, tt, bx) {
-  let tc = tt + 0.8;
-  for (let k = 0; k < 3; k++) { const q = pos(p, tc); tc = tt + 0.35 + Math.hypot(q[0] - bx, q[1] + 6.5) / 26; }
-  return tc;
-}
-function flatT(p) {
-  for (let t = 0.2; t <= 3; t += 0.05) {
-    const a = pos(p, t), b = pos(p, t + 0.05);
-    if (a[1] <= 7 && a[0] <= 18 && (b[0] - a[0]) / 0.05 < -2.5) return t;
-  }
-  return 99;
-}
-function coverSet(minL) {
-  const nL = pick([1, 2, 2, 3].filter(v => v >= minL)), nR = pick([1, 2].filter(v => v + nL <= 5));
-  const bx = nL === 3 ? HR : pick([MID, HR]), recs = formation(nL, nR, nL + nR <= 4, bx);
-  number(recs);
-  for (const p of recs) {
-    if (p.kind === 'rb') {
-      const r = Math.random();
-      if (r < 0.3) setRoute(p, pick(['rbflat', 'rbwheel']), 1);
-      else if (r < 0.45) setRoute(p, 'rbflat', -1);
-      else if (r < 0.6) setRoute(p, 'check', 1);
-    } else {
-      const used = recs.filter(o => o !== p && o.side === p.side && o.route).map(o => o.route);
-      setRoute(p, pick(POOL[p.kind].filter(r => !used.includes(r))));
-    }
-  }
-  const mine = recs.filter(p => p.side === 'L' || (p.kind === 'rb' && p.path && p.dir === 1 && p.route !== 'check'))
-    .sort((a, b) => (a.num || 9) - (b.num || 9));
-  return { recs, bx, mine };
-}
-const LEFT = [-1, 37];
-
-// each generator returns a play, or null to roll again
-const GEN = {
-  c3() {
-    const { recs, bx, mine } = coverSet(2);
-    const c = mine.map(p => ({ p, q: pos(p, 3.2) })).filter(o => o.q[1] >= 14 && o.q[0] <= 21).sort((a, b) => b.q[1] - a.q[1]);
-    if (!c.length) return null;
-    let a = c[0];
-    const ties = c.filter(o => c[0].q[1] - o.q[1] < 3);
-    if (ties.length > 1) {
-      ties.sort((u, v) => u.q[0] - v.q[0]);
-      if (ties[1].q[0] - ties[0].q[0] < 3) return null;
-      a = ties[0];
-    }
-    const p = a.p;
-    return { drill: 'c3', recs, bx, defs: shell('c3', recs, bx), tThrow: 2.2, throwTo: p, span: LEFT, zone: [0, 18, 9, 40],
-      plain: `${p.letter} was the deepest receiver in your zone, so that's where the ball went.`,
-      coach: `${lines(mine)} The deepest threat into your third is ${tag(p)} on the ${rn(p)}.` };
-  },
-  c2() {
-    const { recs, bx, mine } = coverSet(1);
-    const ft = mine.map(p => ({ p, t: flatT(p) })).sort((a, b) => a.t - b.t), f = ft[0], s = ft[1];
-    let thr, plain, coach;
-    if (f.t <= 1.35 && (!s || s.t - f.t >= 0.3)) {
-      thr = f.p;
-      plain = `${thr.letter} was the first one into your zone, so the ball went to him.`;
-      coach = `${lines(mine)} The first threat to the flat was ${tag(thr)} on the ${rn(thr)}.`;
-    } else if (f.t > 50 && Math.random() < 0.5) {
-      thr = mine.find(p => p.side === 'L' && p.num === 1);
-      if (!['go', 'curl', 'dig', 'post'].includes(thr.route)) return null;
-      plain = `Nobody came into your zone, so the ball went to ${thr.letter} behind it. Drop back under the outside man.`;
-      coach = `${lines(mine)} No flat threat, so you sink under #1.`;
-    } else return null;
-    return { drill: 'c2', recs, bx, defs: shell('c2', recs, bx), tThrow: 1.8, throwTo: thr, span: LEFT, zone: [0, 15, -1, 8], plain, coach };
-  },
-  c4() {
-    const { recs, bx } = coverSet(2);
-    const L = recs.filter(p => p.side === 'L').sort((a, b) => a.num - b.num), [n1, n2, n3] = L, vert = Math.random() < 0.5;
-    setRoute(n1, pick(vert ? ['go', 'hitch', 'slant', 'curl', 'dig', 'post'] : ['go', 'post', 'dig', 'curl']));
-    setRoute(n2, pick(vert ? ['seam', 'corner', 'post'] : ['flat', 'out', 'drag', 'hitch']));
-    if (n3) setRoute(n3, pick(['drag', 'hitch', 'flat'].filter(r => r !== n2.route)));
-    const rb = recs.find(p => p.kind === 'rb');
-    if (rb && rb.path && rb.dir === 1 && rb.route !== 'check') { rb.path = null; rb.route = null; }
-    if ((pos(n2, 1.6)[1] >= 7.5) !== vert) return null;
-    const a = vert ? n2 : n1;
-    return { drill: 'c4', recs, bx, defs: shell('c4', recs, bx), tThrow: 1.9, throwTo: a, span: LEFT, watch: n2,
-      plain: vert ? `The inside man, ${n2.letter}, went deep, so he was yours.` : `The inside man, ${n2.letter}, stayed short, so your job was helping on the outside man, ${n1.letter}.`,
-      coach: vert ? `#2 ${n2.letter} ran a ${rn(n2)}: vertical, so you take him man to man.` : `#2 ${n2.letter} ran a ${rn(n2)}: not vertical, so you cap #1 ${n1.letter} on the ${rn(n1)}.` };
-  },
-  qb(o) {
-    const nL = pick([1, 2, 2, 3]), nR = pick([1, 2, 3].filter(v => v + nL <= 5));
-    const bx = nL === 3 ? pick([MID, HR]) : nR === 3 ? pick([HL, MID]) : pick([HL, MID, HR]);
-    const recs = formation(nL, nR, nL + nR <= 4, bx);
-    number(recs);
-    for (const p of recs) {
-      if (p.kind !== 'rb') { setRoute(p, pick(POOL[p.kind])); continue; }
-      const r = Math.random();
-      if (r < 0.5) setRoute(p, 'check', 1); else if (r < 0.75) setRoute(p, pick(['rbflat', 'rbwheel']), pick([1, -1]));
-    }
-    const look = Math.random() < (o.look || 0), tt = look ? 2.05 : 1.95;
-    const info = recs.filter(p => p.path).map(p => { const q = pos(p, catchT(p, tt, bx)); return { p, q, b: Math.atan2(q[0] - bx, q[1] + 6.5) }; });
-    const ok = info.filter(a => a.q[1] >= 4 && Math.abs(a.b) < 1.25 && info.every(x => x === a || Math.abs(x.b - a.b) >= 0.24));
-    if (!ok.length) return null;
-    const tg = pick(ok);
-    let dec = null;
-    if (look) {
-      const ds = info.filter(a => a !== tg && a.q[1] >= 3 && Math.abs(a.b - tg.b) >= 0.6);
-      if (!ds.length) return null;
-      dec = pick(ds);
-    }
-    const p = tg.p;
-    return { drill: 'qb', recs, bx, defs: shell('qb', recs, bx), tThrow: tt, throwTo: p, span: [-1, FW + 1], watch: 'qb',
-      qb: look ? { look: 1, sh: tg.b, eye: dec.b, snap: 1.9 } : { sh: tg.b, t0: 0.95, t1: 1.3 },
-      plain: look ? `His eyes went to ${dec.p.letter}, but his shoulders stayed on ${p.letter}. The ball follows the shoulders.` : `His shoulders turned to ${p.letter}. That's where the ball went.`,
-      coach: look ? `Eyes went to ${tag(dec.p)} on the ${rn(dec.p)} to move the post safety; the shoulder line and front foot never left ${tag(p)} on the ${rn(p)}. Ball follows the platform.` : `Shoulders and front foot opened to ${tag(p)} on the ${rn(p)} about 1.0 s before release. Break on the platform, not the ball.` };
-  }
-};
-
-const MODS = [
-  { id: 'qb', drill: 'qb', look: 0, name: 'QB key: shoulder line', pos: 'FS', cov: 'Cover 3 · MOF closed', zone: 'Deep middle 1/3', key: 'QB shoulders and front foot',
-    rule: 'Read through the QB. Break on the shoulder line as he opens; do not wait for the ball.' },
-  { id: 'c3', drill: 'c3', name: 'Cover 3: deep 1/3 corner', pos: 'LC', cov: 'Cover 3 · spot drop', zone: 'Deep outside 1/3', key: '#1 → #2',
-    rule: 'Carry #1 vertical. If #1 breaks short, sink and match the deepest threat into the third.' },
-  { id: 'c2', drill: 'c2', name: 'Cover 2: flat corner', pos: 'LC', cov: 'Cover 2 · hard flat', zone: 'Flat (0–8 yd, outside the hash)', key: '#2 → #1',
-    rule: 'Re-route #1, then play the first threat to the flat. No flat threat: sink under #1 to the hole.' },
-  { id: 'c4', drill: 'c4', name: 'Quarters: #2 read', pos: 'LS', cov: 'Cover 4 · pattern match', zone: 'Deep 1/4', key: '#2',
-    rule: '#2 vertical past 7 yd: man him. #2 out or under: cap #1.' },
-  { id: 'lo', drill: 'qb', look: 0.8, name: 'QB look-off', pos: 'FS', cov: 'Cover 3 · MOF closed', zone: 'Deep middle 1/3', key: 'Shoulders, not eyes',
-    rule: 'The look-off moves the eyes, not the platform. Stay on the shoulder line and front foot.' },
-  { id: 'mix', drill: 'mix', name: 'Mixed: game tempo' }
-];
-const KEYT = { c3: 1.5, c2: 1.1, c4: 1.4 };
-
-function gen(mod) {
-  const m = mod.drill === 'mix' ? pick(MODS.slice(0, 5)) : mod;
-  for (let k = 0; k < 900; k++) {
-    const r = GEN[m.drill]({ look: mod.drill === 'mix' ? 0.4 : m.look });
-    if (!r) continue;
-    r.tCatch = catchT(r.throwTo, r.tThrow, r.bx);
-    const you = r.defs.find(d => d.you), c = pos(r.throwTo, r.tCatch);
-    if (!r.qb) r.qb = { sh: Math.atan2(c[0] - r.bx, c[1] + 6.5), t0: r.tThrow - 0.3, t1: r.tThrow - 0.1 };
-    r.key = KEYT[m.drill] ?? (r.qb.look ? 1.0 : r.qb.t0);
-    // where the defender is at the key after his drop; the play must be winnable from there
-    const L = [you.lx - you.x, you.ly - you.y], Ll = Math.hypot(...L), f = Ll ? Math.min(1, r.key * you.sp / Ll) : 0;
-    const atKey = [you.x + L[0] * f, you.y + L[1] * f];
-    if (dist(atKey, c) > (r.tCatch - r.key - 0.12) * YS) continue;
-    Object.assign(r, { m, t: 0, phase: 'ready', res: null, catchPt: c, you, tEnd: r.tCatch + 1.2, frames: [], commit: null });
-    const nL = r.recs.filter(p => p.side === 'L').length, nR = r.recs.filter(p => p.side === 'R').length;
-    r.pers = `${r.recs.some(p => p.kind === 'rb') ? 1 : 0}${r.recs.filter(p => p.kind === 'te').length}`;
-    r.form = `${Math.max(nL, nR)}x${Math.min(nL, nR)}`;
-    r.sit = `${pick(['1st & 10', '2nd & 7', '2nd & 11', '3rd & 6', '3rd & 9', '3rd & 4'])} · ${r.bx === HL ? 'Left hash' : r.bx === HR ? 'Right hash' : 'Middle'} · Ball on own 35`;
-    return r;
-  }
-  return gen(MODS[0]);
-}
-function qbPos(R, t) { return [R.bx, t <= 0 ? -4.5 : -4.5 - 2 * clamp(t / 0.7, 0, 1)]; }
-function qbAng(R, t) {
-  const q = R.qb, ease = (a, b, t0, t1) => a + (b - a) * clamp((t - t0) / (t1 - t0), 0, 1);
-  if (q.look) return { sh: ease(0, q.sh, 1.0, 1.35), eye: t < q.snap ? ease(0, q.eye, 0.8, 1.1) : ease(q.eye, q.sh, q.snap, q.snap + 0.12) };
-  const v = ease(0, q.sh, q.t0, q.t1);
-  return { sh: v, eye: v };
-}
-
-// ---------- saving ----------
-let save = { mod: 0, speed: 0.75, teach: false, tele: true, st: {} };
-try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) save = { ...save, ...s }; } catch (e) {}
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+function where(pl, t, S) { return pl.route ? at(pl.route.path, travelled(pl.route, t, S)) : [pl.x, pl.y]; }
 
 // ---------- drawing ----------
 const cv = $('field'), cx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
-const cam = { K: 10, x0: 0, yb: -8.5 };
-new ResizeObserver(() => { const b = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = b.width; H = b.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); draw(); }).observe(cv);
-function setCam(R) {
-  const [a, b] = R.span, K = Math.min(W / (b - a), H / 33), vw = W / K;
-  cam.K = K; cam.yb = -8.5;
-  cam.x0 = vw >= FW + 4 ? FW / 2 - vw / 2 : clamp((a + b) / 2 - vw / 2, -2, FW + 2 - vw);
+const cam = { K: 1, x0: 0, y0: 0, ox: 0, oy: 0 };
+new ResizeObserver(() => { const b = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = b.width; H = b.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); fit(); draw(); }).observe(cv);
+const X = x => cam.ox + (x - cam.x0) * cam.K, Y = y => cam.oy + (y - cam.y0) * cam.K;
+function fit() {
+  const S = G.S;
+  if (!S || !W) return;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  const add = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+  for (const q of S.players) add(q.x, q.y);
+  for (const r of S.routes) for (const g of r.segs) for (const q of g.pts) add(q[0], q[1]);
+  for (const z of S.p.zones) if (z.location) { const w = (z.size?.width || 0) / 2, h = (z.size?.height || 0) / 2; add(z.location.x - w, z.location.y - h); add(z.location.x + w, z.location.y + h); }
+  for (const n of S.p.cardNotes) if (n.location) add(n.location.x, n.location.y);
+  x0 = Math.min(x0 - 20, 0); x1 = Math.max(x1 + 20, FIELD_W); y0 -= 30; y1 += 30;
+  const K = Math.min(W / (x1 - x0), H / (y1 - y0));
+  Object.assign(cam, { K, x0, y0, ox: (W - (x1 - x0) * K) / 2, oy: (H - (y1 - y0) * K) / 2 });
 }
-const X = x => (x - cam.x0) * cam.K, Y = y => H - (y - cam.yb) * cam.K;
-const toField = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) / cam.K + cam.x0, cam.yb + (H - (e.clientY - b.top)) / cam.K]; };
-function label(text, x, y, color, size, bg = 'rgba(10,12,15,.85)') {
-  cx.font = `700 ${size}px Inter, 'Segoe UI', system-ui, sans-serif`;
-  const w = cx.measureText(text).width + 10;
-  cx.fillStyle = bg; cx.beginPath(); cx.roundRect(x - w / 2, y - size * 0.75, w, size * 1.5, 4); cx.fill();
-  cx.fillStyle = color; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, x, y + 0.5);
-}
-function player(x, y, ang, r, jersey, helmet, stripe, letter, ink = '#0f1114') {
-  cx.save(); cx.translate(x, y); cx.rotate(ang);
-  cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(2, 3, r * 0.62, r * 1.05, 0, 0, 7); cx.fill();
-  cx.fillStyle = jersey; cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.lineWidth = 1.5;
-  cx.beginPath(); cx.ellipse(0, 0, r * 0.6, r * 1.02, 0, 0, 7); cx.fill(); cx.stroke();
-  cx.fillStyle = helmet; cx.beginPath(); cx.arc(r * 0.08, 0, r * 0.5, 0, 7); cx.fill(); cx.stroke();
-  cx.strokeStyle = stripe; cx.lineWidth = Math.max(1.5, r * 0.14); cx.beginPath(); cx.moveTo(-r * 0.38, 0); cx.lineTo(r * 0.5, 0); cx.stroke();
-  cx.strokeStyle = '#cfd3d8'; cx.lineWidth = Math.max(1.2, r * 0.1); cx.beginPath(); cx.arc(r * 0.18, 0, r * 0.55, -0.9, 0.9); cx.stroke();
-  cx.restore();
-  if (letter && r >= 8) label(letter, x, y - r * 1.25 - 6, '#fff', Math.max(10, Math.round(r * 0.8)), 'rgba(10,12,15,.7)');
-}
-function arrow(pts) {
+const ZC = { green: '#2fa36b', red: '#d64545', blue: '#3f7fe0', yellow: '#e0b030', orange: '#e07b30', purple: '#8a5bd6', black: '#222', gray: '#888', grey: '#888' };
+const zc = c => ZC[c] || c || '#3f7fe0';
+function polyline(pts, style) {
   if (pts.length < 2) return;
+  if (style === 'squiggly') {
+    const path = mkPath(pts.map(q => [X(q[0]), Y(q[1])])), A = 3, lam = 9;
+    cx.beginPath();
+    for (let s = 0; s <= path.len; s += 1.5) {
+      const a = at(path, s), b = at(path, Math.min(path.len, s + 1)), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, o = A * Math.sin(s / lam * Math.PI * 2);
+      const x = a[0] - dy / l * o, y = a[1] + dx / l * o;
+      s ? cx.lineTo(x, y) : cx.moveTo(x, y);
+    }
+    cx.stroke();
+    return;
+  }
+  cx.setLineDash(style === 'dashed' ? [7, 5] : []);
   cx.beginPath(); pts.forEach((q, i) => i ? cx.lineTo(X(q[0]), Y(q[1])) : cx.moveTo(X(q[0]), Y(q[1]))); cx.stroke();
-  const a = pts[pts.length - 2], b = pts[pts.length - 1], an = Math.atan2(Y(b[1]) - Y(a[1]), X(b[0]) - X(a[0]));
-  cx.save(); cx.setLineDash([]); cx.beginPath(); cx.moveTo(X(b[0]), Y(b[1]));
-  cx.lineTo(X(b[0]) - 9 * Math.cos(an - 0.45), Y(b[1]) - 9 * Math.sin(an - 0.45));
-  cx.moveTo(X(b[0]), Y(b[1])); cx.lineTo(X(b[0]) - 9 * Math.cos(an + 0.45), Y(b[1]) - 9 * Math.sin(an + 0.45)); cx.stroke(); cx.restore();
+  cx.setLineDash([]);
 }
-const ang = (vx, vy, def) => (Math.hypot(vx, vy) < 0.3 ? def : Math.atan2(-vy, vx));
-function draw(now = performance.now()) {
-  const R = G.rep;
-  if (!W || !R) return;
-  const t = R.t;
-  setCam(R);
-  const K = cam.K, r = Math.max(8, 1.0 * K), yTop = cam.yb + H / K;
+function cap(pts, kind) {
+  if (pts.length < 2 || kind === 'none') return;
+  const b = pts[pts.length - 1];
+  let a = pts[pts.length - 2];
+  for (let i = pts.length - 2; i >= 0 && Math.hypot(pts[i][0] - b[0], pts[i][1] - b[1]) < 3; i--) a = pts[i];
+  const an = Math.atan2(Y(b[1]) - Y(a[1]), X(b[0]) - X(a[0])), x = X(b[0]), y = Y(b[1]), s = Math.max(6, 7 * cam.K);
+  cx.beginPath();
+  if (kind === 'block') { cx.moveTo(x - Math.sin(an) * s, y + Math.cos(an) * s); cx.lineTo(x + Math.sin(an) * s, y - Math.cos(an) * s); }
+  else { cx.moveTo(x, y); cx.lineTo(x - s * Math.cos(an - 0.45), y - s * Math.sin(an - 0.45)); cx.moveTo(x, y); cx.lineTo(x - s * Math.cos(an + 0.45), y - s * Math.sin(an + 0.45)); }
+  cx.stroke();
+}
+function symbol(q, x, y, r, focus) {
+  const ink = q.def ? '#c62828' : '#15181d', fill = q.color ? zc(q.color) : '#ffffff', t = q.type || 'circle';
+  if (focus) { cx.strokeStyle = '#4cb8ff'; cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, r * 1.6, 0, 7); cx.stroke(); }
+  cx.lineWidth = 2; cx.strokeStyle = ink; cx.fillStyle = fill;
+  let darkFill = false;
+  if (t === 'label') {
+    // text only
+  } else if (t === 'triangle') {
+    const up = q.y > G.S.los ? -1 : 1;
+    cx.beginPath(); cx.moveTo(x, y + up * r * 1.1); cx.lineTo(x - r * 1.05, y - up * r * 0.75); cx.lineTo(x + r * 1.05, y - up * r * 0.75); cx.closePath(); cx.fill(); cx.stroke();
+  } else {
+    const sq = t.startsWith('square'), part = t.split('-')[1];
+    const shape = () => { cx.beginPath(); sq ? cx.rect(x - r, y - r, 2 * r, 2 * r) : cx.arc(x, y, r, 0, 7); };
+    shape(); cx.fill();
+    if (part) {
+      cx.save(); shape(); cx.clip(); cx.fillStyle = ink;
+      if (part === 'all') { cx.fillRect(x - r, y - r, 2 * r, 2 * r); darkFill = true; }
+      else if (part === 'left') cx.fillRect(x - r, y - r, r, 2 * r);
+      else if (part === 'right') cx.fillRect(x, y - r, r, 2 * r);
+      else if (part === 'center') cx.fillRect(x - r * 0.3, y - r, r * 0.6, 2 * r);
+      cx.restore();
+    }
+    shape(); cx.stroke();
+  }
+  if (q.label) {
+    let fs = Math.max(9, Math.round(r * 0.95));
+    cx.font = `700 ${fs}px Inter, 'Segoe UI', system-ui, sans-serif`;
+    while (fs > 8 && cx.measureText(q.label).width > (t === 'label' ? 1e9 : r * 1.8)) { fs--; cx.font = `700 ${fs}px Inter, 'Segoe UI', system-ui, sans-serif`; }
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    const off = t === 'triangle' ? (q.y > G.S.los ? r * 0.2 : -r * 0.15) : 0;
+    if (t === 'label' || (t !== 'triangle' && cx.measureText(q.label).width > r * 1.8)) { cx.fillStyle = ink; cx.fillText(q.label, x, y); }
+    else { cx.fillStyle = darkFill ? '#fff' : ink; cx.fillText(q.label, x, y + off + 0.5); }
+  }
+}
+function draw() {
+  const S = G.S;
+  if (!S || !W) return;
+  const t = G.t, K = cam.K;
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  cx.fillStyle = '#1c3a29'; cx.fillRect(0, 0, W, H);
-  for (let y = -15; y < yTop; y += 5) { cx.fillStyle = (Math.round(y / 5) & 1) ? '#27563a' : '#245137'; cx.fillRect(X(0), Y(y + 5), FW * K, 5 * K + 1); }
-  cx.strokeStyle = 'rgba(255,255,255,.8)'; cx.lineWidth = 3; cx.strokeRect(X(0), -10, FW * K, H + 20);
-  cx.strokeStyle = 'rgba(255,255,255,.4)'; cx.lineWidth = 1.5; cx.beginPath();
-  for (let y = -15; y < yTop; y += 5) { cx.moveTo(X(0), Y(y)); cx.lineTo(X(FW), Y(y)); }
-  cx.stroke();
-  cx.lineWidth = 1; cx.strokeStyle = 'rgba(255,255,255,.3)'; cx.beginPath();
-  for (let y = -14; y < yTop; y++) if (y % 5) for (const hx of [HL, HR, 1, FW - 1]) { cx.moveTo(X(hx - 0.5), Y(y)); cx.lineTo(X(hx + 0.5), Y(y)); }
-  cx.stroke();
-  cx.fillStyle = 'rgba(255,255,255,.28)'; cx.font = `700 ${Math.round(1.9 * K)}px Inter, 'Segoe UI', system-ui, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  for (let y = -15; y < yTop; y += 5) {
-    const yd = 35 + y;
-    if (yd % 10 || yd <= 0 || yd >= 100) continue;
-    const s = String(yd <= 50 ? yd : 100 - yd);
-    for (const [nx, rot] of [[9, Math.PI / 2], [FW - 9, -Math.PI / 2]]) { cx.save(); cx.translate(X(nx), Y(y)); cx.rotate(rot); cx.fillText(s, 0, 0); cx.restore(); }
+  cx.fillStyle = '#0b0d10'; cx.fillRect(0, 0, W, H);
+  cx.fillStyle = '#f3f4f0'; cx.fillRect(X(0), 0, FIELD_W * K, H);
+  // yard lines every 5 yd from the line of scrimmage, hashes every yard
+  const top = cam.y0 - cam.oy / K, bot = cam.y0 + (H - cam.oy) / K;
+  cx.strokeStyle = '#d3d6cf'; cx.lineWidth = 1;
+  for (let k = Math.ceil((top - S.los) / YD); k <= (bot - S.los) / YD; k++) {
+    const y = Y(S.los + k * YD);
+    if (k % 5 === 0) { cx.beginPath(); cx.moveTo(X(0), y); cx.lineTo(X(FIELD_W), y); cx.stroke(); }
+    else for (const hx of [1, 20, 33.33, 52.33]) { cx.beginPath(); cx.moveTo(X(hx * YD - 4), y); cx.lineTo(X(hx * YD + 4), y); cx.stroke(); }
   }
-  cx.strokeStyle = 'rgba(120,190,255,.85)'; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(X(0), Y(0)); cx.lineTo(X(FW), Y(0)); cx.stroke();
-  const done = R.phase === 'done', tele = save.tele;
-  if (R.zone) {
-    const [x0, x1, y0, y1] = R.zone;
-    cx.fillStyle = 'rgba(245,184,74,.1)'; cx.fillRect(X(x0), Y(y1), (x1 - x0) * K, (y1 - y0) * K);
-    cx.setLineDash([7, 6]); cx.strokeStyle = 'rgba(245,184,74,.6)'; cx.lineWidth = 1.5; cx.strokeRect(X(x0), Y(y1), (x1 - x0) * K, (y1 - y0) * K); cx.setLineDash([]);
+  cx.strokeStyle = '#9aa09a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(X(0), 0); cx.lineTo(X(0), H); cx.moveTo(X(FIELD_W), 0); cx.lineTo(X(FIELD_W), H); cx.stroke();
+  cx.strokeStyle = '#2d7ff9'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(X(0), Y(S.los)); cx.lineTo(X(FIELD_W), Y(S.los)); cx.stroke();
+  if (G.opt.zones) for (const z of S.p.zones) {
+    if (!z.location) continue;
+    const w = (z.size?.width || 80) / 2 * K, h = (z.size?.height || 60) / 2 * K, c = zc(z.color);
+    cx.globalAlpha = 0.16; cx.fillStyle = c; cx.beginPath();
+    z.type === 'ellipse' || !z.type ? cx.ellipse(X(z.location.x), Y(z.location.y), w, h, 0, 0, 7) : cx.rect(X(z.location.x) - w, Y(z.location.y) - h, 2 * w, 2 * h);
+    cx.fill(); cx.globalAlpha = 0.7; cx.strokeStyle = c; cx.lineWidth = 1.5; cx.stroke(); cx.globalAlpha = 1;
+    if (z.label) { cx.fillStyle = c; cx.font = `700 12px Inter, system-ui, sans-serif`; cx.textAlign = 'center'; cx.fillText(z.label, X(z.location.x), Y(z.location.y)); }
   }
-  // telestration: full routes with names, after the rep
-  if (done && tele) {
-    cx.lineWidth = 2; cx.setLineDash([6, 5]);
-    for (const p of R.recs) {
-      if (!p.path) continue;
-      const pts = [];
-      for (let s = 0; s <= R.tEnd; s += 0.08) pts.push(pos(p, s));
-      cx.strokeStyle = p === R.throwTo ? 'rgba(245,184,74,.95)' : 'rgba(255,255,255,.55)';
-      arrow(pts);
-      const e = pts[pts.length - 1], ey = Math.min(e[1], yTop - 2);
-      label(`${p.letter} ${rn(p)}`, clamp(X(e[0]), 40, W - 40), Y(ey) - 14, p === R.throwTo ? '#f5b84a' : '#cfd3d8', 11);
-    }
-    cx.setLineDash([]);
-  } else if (t > 0) {
-    cx.lineWidth = 2; cx.strokeStyle = 'rgba(255,255,255,.25)';
-    for (const p of R.recs) {
-      if (!p.path) continue;
-      cx.beginPath();
-      for (let s = 0; s <= t + 0.04; s += 0.06) { const q = pos(p, Math.min(s, t)); s ? cx.lineTo(X(q[0]), Y(q[1])) : cx.moveTo(X(q[0]), Y(q[1])); }
-      cx.stroke();
-    }
+  // routes as drawn, then the part already run
+  if (G.opt.routes) for (const r of S.routes) {
+    const dim = G.focus && G.focus !== r.pl;
+    cx.globalAlpha = dim ? 0.18 : 0.55;
+    cx.strokeStyle = r.def ? '#c62828' : '#15181d'; cx.lineWidth = 2;
+    r.segs.forEach((g, i) => { polyline(g.pts, g.style); if (i === r.segs.length - 1) cap(g.pts, r.cap); });
+    cx.globalAlpha = 1;
   }
-  // offensive line, QB and his platform
-  for (let i = -2; i <= 2; i++) player(X(R.bx + 2.2 * i), Y(-0.6), -Math.PI / 2, r * 0.95, '#eef0f2', '#2b3a55', '#eef0f2');
-  const [qx, qy] = qbPos(R, t), a = qbAng(R, t);
-  if (t > 0.2 && R.phase !== 'ready') {
-    cx.fillStyle = 'rgba(245,184,74,.2)'; cx.beginPath(); cx.moveTo(X(qx), Y(qy));
-    for (const da of [-0.16, 0.16]) cx.lineTo(X(qx + 12 * Math.sin(a.eye + da)), Y(qy + 12 * Math.cos(a.eye + da)));
-    cx.closePath(); cx.fill();
+  for (const r of S.routes) {
+    if (!r.path || t <= 0) continue;
+    const s = travelled(r, t, S);
+    if (s <= 0) continue;
+    const pts = [];
+    for (let i = 0; i < r.path.pts.length && r.path.L[i] < s; i++) pts.push(r.path.pts[i]);
+    pts.push(at(r.path, s));
+    cx.strokeStyle = r.def ? 'rgba(198,40,40,.9)' : 'rgba(45,127,249,.95)'; cx.lineWidth = 3.5;
+    polyline(pts, 'solid');
   }
-  const qa = -Math.PI / 2 + a.sh;
-  player(X(qx), Y(qy), qa, r * 1.05, '#eef0f2', '#2b3a55', '#f5b84a');
-  if (t > 0.2) {
-    cx.strokeStyle = '#f5b84a'; cx.lineWidth = 3; cx.beginPath();
-    cx.moveTo(X(qx) + Math.cos(qa) * r * 1.2, Y(qy) + Math.sin(qa) * r * 1.2); cx.lineTo(X(qx) + Math.cos(qa) * r * 2.6, Y(qy) + Math.sin(qa) * r * 2.6); cx.stroke();
-  }
-  if (R.watch === 'qb') { cx.strokeStyle = '#f5b84a'; cx.lineWidth = 2; cx.beginPath(); cx.arc(X(qx), Y(qy), r * 1.7, 0, 7); cx.stroke(); if (R.phase === 'ready') label('KEY', X(qx), Y(qy) + r * 1.7 + 12, '#f5b84a', 11); }
-  // receivers
-  for (const p of R.recs) {
-    const q = pos(p, t), q2 = pos(p, t + 0.05), x = X(q[0]), y = Y(q[1]);
-    if (R.watch === p) {
-      cx.strokeStyle = '#f5b84a'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, r * 1.5, 0, 7); cx.stroke();
-      if (R.phase === 'ready') label('KEY', x, y + r * 1.5 + 12, '#f5b84a', 11);
-    }
-    if (R.commit && R.commit.p === p) { cx.strokeStyle = '#e5383b'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(x, y, r * 1.75, 0, 7); cx.stroke(); }
-    player(x, y, ang(q2[0] - q[0], q2[1] - q[1], -Math.PI / 2), r, '#eef0f2', '#2b3a55', '#eef0f2', p.letter);
-  }
-  // commit point
-  if (R.commit && t >= R.commit.t && tele) {
-    const c = R.commit, cxp = X(c.at[0]), cyp = Y(c.at[1]);
-    cx.strokeStyle = '#e5383b'; cx.lineWidth = 2; cx.setLineDash([4, 4]);
-    cx.beginPath(); cx.moveTo(cxp, cyp); cx.lineTo(X(c.tgt[0]), Y(c.tgt[1])); cx.stroke(); cx.setLineDash([]);
-    cx.beginPath(); cx.moveTo(cxp - 5, cyp - 5); cx.lineTo(cxp + 5, cyp + 5); cx.moveTo(cxp + 5, cyp - 5); cx.lineTo(cxp - 5, cyp + 5); cx.stroke();
-  }
-  // defense
-  for (const d of [...R.defs].sort((u, v) => u.you - v.you)) {
-    const x = X(d.x), y = Y(d.y), fa = ang(d.vx, d.vy, Math.PI / 2);
-    if (d.you) {
-      cx.fillStyle = 'rgba(229,56,59,.22)'; cx.beginPath(); cx.arc(x, y, r * 1.7, 0, 7); cx.fill();
-      player(x, y, fa, r * 1.1, '#e5383b', '#f4f4f4', '#e5383b');
-      label(R.m.pos, x, y - r * 1.1 - 12, '#fff', 11, 'rgba(229,56,59,.95)');
-    } else player(x, y, fa, r, '#39414d', '#1b1f25', '#9aa3ae');
-  }
-  // ball
-  if (t >= R.tThrow) {
-    let bx, by, lift = 0;
-    const c = R.catchPt;
-    if (!R.res) {
-      const f = clamp((t - R.tThrow) / (R.tCatch - R.tThrow), 0, 1), s = qbPos(R, R.tThrow);
-      bx = s[0] + (c[0] - s[0]) * f; by = s[1] + (c[1] - s[1]) * f; lift = Math.sin(Math.PI * f) * 2.4 * K;
-      if (done && tele) { cx.strokeStyle = 'rgba(245,184,74,.7)'; cx.setLineDash([2, 5]); cx.lineWidth = 2; cx.beginPath(); cx.moveTo(X(s[0]), Y(s[1])); cx.lineTo(X(c[0]), Y(c[1])); cx.stroke(); cx.setLineDash([]); }
-    } else if (R.res === 'int') { bx = R.you.x; by = R.you.y; lift = r * 0.4; }
-    else if (R.res === 'comp') { const q = pos(R.throwTo, t); bx = q[0]; by = q[1]; lift = r * 0.4; }
-    else { const f = clamp((t - R.tCatch) / 0.7, 0, 1); bx = c[0] + 1.5 * f; by = c[1] - 2.5 * f; lift = Math.sin(Math.PI * f) * K * 1.2; }
-    cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(X(bx), Y(by), r * 0.45, r * 0.28, 0, 0, 7); cx.fill();
-    cx.fillStyle = '#8a4a26'; cx.beginPath(); cx.ellipse(X(bx), Y(by) - lift, r * 0.6, r * 0.38, -0.6, 0, 7); cx.fill();
-    cx.strokeStyle = '#fff'; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(X(bx) - 2.5, Y(by) - lift + 1.5); cx.lineTo(X(bx) + 2.5, Y(by) - lift - 1.5); cx.stroke();
-  }
-  if (R.res) label(OUT[R.res], X(R.catchPt[0]), Math.max(20, Y(R.catchPt[1]) - r * 2.8), R.res === 'int' ? '#3ecf8e' : R.res === 'pbu' ? '#4cb8ff' : '#ff6363', 13);
+  const r = Math.max(7, 9.5 * K);
+  // the ball sits on the line until the snap
+  const ctr = S.players.filter(q => !q.def).sort((a, b) => Math.abs(a.x - CENTER) + Math.abs(a.y - S.los) - Math.abs(b.x - CENTER) - Math.abs(b.y - S.los))[0];
+  if (ctr && t < S.Tm + 0.05) { cx.fillStyle = '#8a4a26'; cx.beginPath(); cx.ellipse(X(ctr.x), Y(S.los) - 1, r * 0.55, r * 0.35, 0, 0, 7); cx.fill(); }
+  for (const q of [...S.players].sort((a, b) => (a === G.focus) - (b === G.focus))) { const [x, y] = where(q, t, S); symbol(q, X(x), Y(y), r, q === G.focus); }
+  if (G.opt.notes) S.p.cardNotes.forEach((n, i) => {
+    if (!n.location) return;
+    const x = X(n.location.x), y = Y(n.location.y);
+    cx.fillStyle = '#f5b84a'; cx.beginPath(); cx.arc(x, y, 9, 0, 7); cx.fill();
+    cx.fillStyle = '#1a1205'; cx.font = '700 11px Inter, system-ui, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(i + 1, x, y + 0.5);
+  });
+  if (t < S.Tm) { cx.fillStyle = 'rgba(15,17,20,.8)'; cx.beginPath(); cx.roundRect(10, 10, 92, 24, 5); cx.fill(); cx.fillStyle = '#f5b84a'; cx.font = '700 12px Inter, system-ui, sans-serif'; cx.textAlign = 'left'; cx.fillText('PRE-SNAP', 20, 22.5); }
 }
 
-// ---------- simulation ----------
-const OUT = { int: 'INT', pbu: 'PBU', comp: 'COMPLETE' };
-const GRADE = { ant: 'Anticipated', on: 'On time', late: 'Late', wrong: 'Wrong key', none: 'No commit' };
-const SHORT = { ant: 'Antic.', on: 'On time', late: 'Late', wrong: 'Wrong', none: 'None', int: 'INT', pbu: 'PBU', comp: 'COMP' };
-const G = { rep: null, sess: null, view: null, playing: false, vis: true };
-function moveDefs(R, dt) {
-  for (const d of R.defs) {
-    let g = [d.lx, d.ly], sp = d.sp;
-    if (d.you) {
-      if (R.res === 'int') { g = [d.x, d.y - 20]; sp = YS; }
-      else if (R.commit) { g = R.commit.tgt; sp = YS; }
-    }
-    const dx = g[0] - d.x, dy = g[1] - d.y, L = Math.hypot(dx, dy), st = sp * dt, ox = d.x, oy = d.y;
-    if (L > st) { d.x += dx / L * st; d.y += dy / L * st; } else { d.x = g[0]; d.y = g[1]; }
-    d.x = clamp(d.x, 0.5, FW - 0.5);
-    if (dt > 0) { d.vx = d.vx * 0.8 + (d.x - ox) / dt * 0.2; d.vy = d.vy * 0.8 + (d.y - oy) / dt * 0.2; }
-  }
-  R.frames.push([R.t, R.defs.map(d => [d.x, d.y, d.vx, d.vy])]);
+// ---------- state and ui ----------
+const G = { lib: null, inst: 0, play: null, S: null, t: 0, playing: false, focus: null, vis: true, opt: { routes: true, zones: true, notes: true, loop: EMBED }, speed: 1 };
+const typeName = t => ({ Offensive: 'Offense', Defensive: 'Defense', SpecialTeams: 'Special teams' })[t] || t || '';
+function names(p, type) {
+  const d = p.data || {}, u = (sep, ...k) => [...new Set(k.map(x => (d[x] || '').trim()).filter(Boolean))].join(sep);
+  const off = u(' ', 'OFF FORM', 'OFF PLAY'), def = u(' · ', 'DEF FRONT', 'COVERAGE', 'BLITZ'), st = u(' · ', 'ST PLAY', 'PLAY TYPE');
+  if (type === 'Defensive') return [def || off || 'Untitled play', def && off ? 'vs ' + off : ''];
+  if (type === 'SpecialTeams') return [st || off || def || 'Untitled play', d['ST OPP PLAY TYPE'] ? 'vs ' + d['ST OPP PLAY TYPE'] : ''];
+  return [off || st || def || 'Untitled play', off && def ? 'vs ' + def : ''];
 }
-function applyFrame(R) {
-  const F = R.frames;
-  if (!F.length) return;
-  let lo = 0, hi = F.length - 1;
-  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (F[mid][0] <= R.t) lo = mid; else hi = mid - 1; }
-  F[lo][1].forEach((v, i) => { const d = R.defs[i]; [d.x, d.y, d.vx, d.vy] = v; });
-  R.res = R.t >= R.tCatch ? R.final : null;
+function useLib(lib, store) {
+  G.lib = lib; G.inst = 0;
+  if (store && !lib.sample) remember(lib);
+  const n = lib.installs.reduce((s, i) => s + i.groups.reduce((a, g) => a + g.plays.length, 0), 0);
+  $('srcT').textContent = lib.sample ? 'Sample plays' : lib.name;
+  $('srcS').textContent = lib.sample ? 'Made-up plays that show how it works. Import your Hudl playbook to see yours.' : `${lib.installs.length} installs · ${n} plays · stays in this browser`;
+  $('srcN').textContent = `${n} plays`;
+  $('saveB').disabled = !!lib.sample; $('forget').hidden = !!lib.sample;
+  $('inst').innerHTML = lib.installs.map((i, k) => `<option value="${k}">${esc(i.name)} (${esc(typeName(i.type))})</option>`).join('');
+  $('inst').parentElement.hidden = lib.installs.length < 2;
+  $('q').value = '';
+  list(); const first = lib.installs[0].groups[0].plays[0]; select(first);
 }
-function commit(p) {
-  const R = G.rep;
-  if (!R || R.phase !== 'live' || R.commit || R.res) return;
-  const tgt = p === R.throwTo ? R.catchPt : pos(p, catchT(p, R.tThrow, R.bx));
-  R.commit = { t: R.t, p, at: [R.you.x, R.you.y], tgt };
-  R.frozen = false; $('frz').hidden = true;
-  chips(); marks();
+function list() {
+  const inst = G.lib.installs[G.inst], q = $('q').value.trim().toLowerCase();
+  const html = inst.groups.map(g => {
+    const rows = g.plays.map(p => { const [a, b] = names(p, inst.type); return { p, a, b }; }).filter(o => !q || (o.a + ' ' + o.b + ' ' + g.name).toLowerCase().includes(q));
+    if (!rows.length) return '';
+    return `<div class="gh"><span>${esc(g.name)}</span><span>${rows.length}</span></div>` + rows.map(o => `<button class="pl${o.p === G.play ? ' on' : ''}" data-id="${esc(o.p.id)}">${esc(o.a)}${o.b ? `<small>${esc(o.b)}</small>` : ''}</button>`).join('');
+  }).join('');
+  $('plays').innerHTML = html || '<p class="empty">No plays match.</p>';
 }
-function resolve(R) {
-  const sep = dist([R.you.x, R.you.y], R.catchPt);
-  R.res = R.final = sep <= 1.3 ? 'int' : sep <= 2.6 ? 'pbu' : 'comp';
-  R.sep = sep;
-  const c = R.commit, ok = c && c.p === R.throwTo;
-  R.dt = c ? c.t - R.tThrow : null;
-  R.grade = !c ? 'none' : !ok ? 'wrong' : R.dt <= 0 ? 'ant' : R.dt <= 0.35 ? 'on' : 'late';
+function allPlays() { return G.lib.installs[G.inst].groups.flatMap(g => g.plays.map(p => ({ p, g }))); }
+function select(p) {
+  if (!p) return;
+  G.play = p; G.S = build(p); G.t = 0; G.focus = null; G.playing = !RM;
+  fit();
+  const inst = G.lib.installs[G.inst], [a, b] = names(p, inst.type), grp = allPlays().find(o => o.p === p)?.g;
+  $('vt').textContent = a; $('vs').textContent = [b, `${G.S.players.filter(q => !q.def).length} O · ${G.S.players.filter(q => q.def).length} D`].filter(Boolean).join(' · ');
+  $('pGrp').textContent = grp ? grp.name : '';
+  const tags = Object.entries(p.data || {}).filter(([, v]) => v);
+  $('tags').innerHTML = tags.length ? tags.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') : '<dt>Tags</dt><dd>None</dd>';
+  $('desc').textContent = p.description || ''; $('desc').hidden = !p.description;
+  const as = (p.assignments || []).filter(x => x.note || x.alignment || x.runResponsibility || x.passResponsibility);
+  $('asg').innerHTML = as.map(x => `<div class="a" data-pos="${esc(x.position)}"><b>${esc(x.position)}</b>` + [['Align', x.alignment], ['Run', x.runResponsibility], ['Pass', x.passResponsibility], ['Note', x.note]].filter(([, v]) => v).map(([k, v]) => `<p><span>${k}</span> ${esc(v)}</p>`).join('') + '</div>').join('');
+  $('asgBox').hidden = !as.length;
+  $('notes').innerHTML = p.cardNotes.map(n => `<li>${esc(n.label)}</li>`).join('');
+  $('noteBox').hidden = !p.cardNotes.length;
+  focusInfo();
+  $('marks').innerHTML = (G.S.Tm / G.S.Tend > 0.14 ? `<i style="left:0%">MOTION</i>` : '') + `<i class="snap" style="left:${(G.S.Tm / G.S.Tend * 100).toFixed(2)}%">SNAP</i><i style="left:100%">END</i>`;
+  for (const b of $('plays').querySelectorAll('.pl')) b.classList.toggle('on', b.dataset.id === String(p.id));
+  const on = $('plays').querySelector('.pl.on'), box = $('plays');
+  if (on && (on.offsetTop < box.scrollTop || on.offsetTop + on.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = on.offsetTop - box.clientHeight / 3;
+  transport(); draw();
 }
-function finishRep(R) {
-  R.phase = 'done'; R.t = R.tEnd;
-  const s = save.st[R.m.id] ||= { n: 0, ok: 0, ant: 0, int: 0, d: [] };
-  s.n++;
-  if (R.grade !== 'wrong' && R.grade !== 'none') { s.ok++; s.d.push(+R.dt.toFixed(2)); if (s.d.length > 60) s.d.shift(); }
-  if (R.grade === 'ant') s.ant++;
-  if (R.res === 'int') s.int++;
-  persist();
-  showView(R);
+function focusInfo() {
+  const q = G.focus;
+  for (const tr of $('asg').querySelectorAll('.a')) tr.classList.toggle('on', !!q && tr.dataset.pos?.toLowerCase() === String(q.label || '').toLowerCase());
+  const hit = $('asg').querySelector('.a.on'); if (hit) $('asg').scrollTop = hit.offsetTop - $('asg').offsetTop;
+  if (!q) { $('foc').textContent = 'Click a player on the field to follow his path.'; return; }
+  const r = q.route, yd = v => (v / YD).toFixed(1) + ' yd';
+  $('foc').textContent = `${q.label || 'Player'} · ${q.def ? 'defense' : 'offense'}` + (r ? ` · ${r.Lm ? 'motion ' + yd(r.Lm) + ', then ' : ''}${yd(r.path.len - r.Lm)} after the snap, ends in ${r.cap === 'block' ? 'a block' : r.cap === 'arrow' ? 'an arrow' : 'a stop'}` : ' · no movement drawn');
 }
-function step(dt) {
-  const R = G.rep;
-  if (!R || !G.vis) return;
-  if (R.phase === 'live') {
-    if (R.frozen) return;
-    let nt = R.t + dt * save.speed;
-    if (save.teach && !R.commit && !R.froze && nt >= R.key) { nt = R.key; R.froze = 1; R.frozen = true; $('frz').hidden = false; }
-    const d = nt - R.t; R.t = nt; moveDefs(R, d);
-    if (!R.res && R.t >= R.tCatch) resolve(R);
-    if (R.t >= R.tEnd) finishRep(R);
-    transport();
-  } else if (R.phase === 'done' && G.playing) {
-    R.t = Math.min(R.tEnd, R.t + dt * save.speed); applyFrame(R);
-    if (R.t >= R.tEnd) G.playing = false;
-    transport();
-  }
+function transport() {
+  const S = G.S;
+  $('scr').value = Math.round(G.t / S.Tend * 1000);
+  $('tPlay').textContent = G.playing ? '❚❚' : '▶'; $('tPlay').setAttribute('aria-label', G.playing ? 'Pause' : 'Play');
+  const d = G.t - S.Tm;
+  $('tc').textContent = (d < 0 ? '−' : '+') + Math.abs(d).toFixed(2) + ' s';
 }
+function seek(t) { G.t = clamp(t, 0, G.S.Tend); transport(); draw(); }
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  step(dt); if (G.vis) draw(now);
+  if (G.S && G.playing && G.vis) {
+    G.t += dt * G.speed;
+    if (G.t >= G.S.Tend) { if (G.opt.loop) G.t = 0; else { G.t = G.S.Tend; G.playing = false; } }
+    transport(); draw();
+  }
   requestAnimationFrame(loop);
 }
 new IntersectionObserver(es => { G.vis = es[0].isIntersecting; last = performance.now(); }).observe(cv);
 
-// ---------- ui ----------
-const fmt = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(2) + ' s';
-const tgtName = p => p.kind === 'rb' ? 'RB' : `#${p.num} ${p.side === 'L' ? 'L' : 'R'}`;
-function eligible(R) { return R.recs.filter(p => p.path).sort((a, b) => a.x0 - b.x0); }
-function assignment(R) {
-  const m = R.m;
-  $('aCov').textContent = m.cov; $('aPos').textContent = m.pos; $('aZone').textContent = m.zone; $('aKey').textContent = m.key; $('aRule').textContent = m.rule;
-}
-function chips() {
-  const R = G.rep, done = R.phase === 'done', live = R.phase === 'live';
-  $('chips').innerHTML = eligible(R).map((p, i) => {
-    const cls = done && p === R.throwTo ? 'right' : R.commit && R.commit.p === p ? 'pickd' : '';
-    return `<button data-i="${i}" class="${cls}" ${live && !R.commit && !R.res ? '' : 'disabled'}><b>${p.letter}</b><small>${tgtName(p)}</small><span class="k">${i + 1}</span></button>`;
-  }).join('');
-  $('rState').textContent = R.phase === 'ready' ? 'Waiting for snap' : live ? (R.commit ? `Committed ${fmt(R.commit.t - R.tThrow).replace(' s', '')} s vs. release` : 'Live') : 'Final';
-}
-function marks() {
-  const R = G.rep, T = R.tEnd, m = [['SNAP', 0, ''], ['KEY', R.key, 'key'], ['REL', R.tThrow, 'rel'], ['CATCH', R.tCatch, '']];
-  if (R.commit && (R.phase === 'done' || R.commit)) m.push(['YOU', R.commit.t, 'you']);
-  $('marks').innerHTML = m.map(([n, t, c]) => `<i class="${c}" style="left:${(t / T * 100).toFixed(2)}%">${n}</i>`).join('');
-}
-function transport() {
-  const R = G.rep, rev = R.phase === 'done';
-  $('scr').value = Math.round(R.t / R.tEnd * 1000);
-  $('scr').disabled = !rev;
-  for (const id of ['tStart', 'tBack', 'tPlay', 'tFwd', 'tEnd']) $(id).disabled = !rev;
-  $('tPlay').textContent = G.playing ? '❚❚' : '▶'; $('tPlay').setAttribute('aria-label', G.playing ? 'Pause' : 'Play');
-  $('tc').textContent = `${R.t.toFixed(2)} s · ${fmt(R.t - R.tThrow).replace(' s', '')}`;
-}
-function cut() {
-  const S = G.sess;
-  $('cN').textContent = `${S.mod.name} · ${S.reps.filter(r => r.phase === 'done').length}/${N_REPS}`;
-  $('cut').innerHTML = S.reps.map((R, i) => {
-    const d = R.phase === 'done';
-    return `<tr data-i="${i}" class="${R === G.rep ? 'on' : ''} ${d ? '' : 'pend'}" ${d ? 'tabindex="0"' : ''}><td>${i + 1}</td><td>${R.pers} · ${R.form}</td>` +
-      (d ? `<td>${R.throwTo.letter} ${rn(R.throwTo)}</td><td><span class="pill g-${R.grade}">${SHORT[R.grade]}</span></td><td class="num">${R.dt == null ? '–' : fmt(R.dt).replace(' s', '')}</td><td class="o-${R.res}">${SHORT[R.res]}</td>`
-        : `<td colspan="4">${R.phase === 'live' ? 'Live' : 'Up next'}</td>`) + '</tr>';
-  }).join('');
-}
-function profile() {
-  $('prof').innerHTML = MODS.map(m => {
-    const s = save.st[m.id];
-    if (!s || !s.n) return `<tr><td>${m.name}</td><td class="num">0</td><td>–</td><td class="num">–</td><td class="num">–</td></tr>`;
-    const acc = s.ok / s.n, d = [...s.d].sort((a, b) => a - b), med = d.length ? d[d.length >> 1] : null;
-    return `<tr><td>${m.name}</td><td class="num">${s.n}</td><td>${Math.round(acc * 100)}%<div class="bar"><i style="width:${acc * 100}%"></i></div></td><td class="num">${Math.round(s.ant / s.n * 100)}%</td><td class="num">${med == null ? '–' : fmt(med).replace(' s', '')}</td></tr>`;
-  }).join('');
-}
-function breakdown(R) {
-  const i = G.sess.reps.indexOf(R);
-  $('bN').textContent = `Rep ${i + 1} of ${N_REPS}`;
-  $('bG').innerHTML = `<span class="pill g-${R.grade}">${GRADE[R.grade]}</span><b class="o-${R.res}">${OUT[R.res]}</b>`;
-  const c = R.commit;
-  $('bM').innerHTML = [
-    ['Target', `${R.throwTo.letter} · ${tgtName(R.throwTo)}`], ['Your read', c ? `${c.p.letter} · ${tgtName(c.p)}` : '–'], ['Δt vs. release', R.dt == null ? '–' : fmt(R.dt)],
-    ['Commit', c ? c.t.toFixed(2) + ' s' : '–'], ['Release', R.tThrow.toFixed(2) + ' s'], ['Sep. at catch', R.sep.toFixed(1) + ' yd']
-  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-  $('bC').textContent = R.coach;
-  $('bR').innerHTML = eligible(R).map(p => `<li>${p.letter} ${tgtName(p)}: ${rn(p)}</li>`).join('');
-  $('next').hidden = G.sess.reps.length >= N_REPS && i === G.sess.reps.length - 1 ? false : false;
-  $('next').firstChild.textContent = i < N_REPS - 1 ? 'Next rep ' : 'Session summary ';
-}
-function showView(R) {
-  G.rep = R; G.playing = false;
-  if (R.phase === 'done') applyFrame(R);
-  assignment(R); chips(); marks(); transport(); cut(); profile();
-  const done = R.phase === 'done';
-  $('vt').textContent = `${G.sess.mod.name} · Rep ${G.sess.reps.indexOf(R) + 1}/${N_REPS}`;
-  $('vs').textContent = `${R.pers} pers · ${R.form} · ${R.sit}`;
-  $('ov').hidden = R.phase !== 'ready';
-  $('frz').hidden = !(R.phase === 'live' && R.frozen);
-  $('brk').hidden = !done; $('sum').hidden = true; $('readBox').hidden = false;
-  if (done) breakdown(R);
-  if (R.phase === 'ready') {
-    $('ovT').textContent = G.sess.reps.length === 1 ? `Start session · ${N_REPS} reps` : `Rep ${G.sess.reps.length} of ${N_REPS}`;
-    $('ovS').textContent = `${R.m.pos} in ${R.m.cov}. Key: ${R.m.key}.`;
-  }
-  draw();
-}
-function newSession() {
-  G.sess = { mod: MODS[save.mod] || MODS[0], reps: [] };
-  addRep();
-}
-function addRep() {
-  const R = gen(G.sess.mod);
-  G.sess.reps.push(R);
-  showView(R);
-}
-function next() {
-  const S = G.sess, R = G.rep;
-  if (R.phase !== 'done') return;
-  const i = S.reps.indexOf(R);
-  if (i < S.reps.length - 1) return showView(S.reps[i + 1]);
-  if (S.reps.length < N_REPS) return addRep();
-  summary();
-}
-function summary() {
-  const S = G.sess, rs = S.reps, ok = rs.filter(r => r.grade === 'ant' || r.grade === 'on' || r.grade === 'late');
-  const d = ok.map(r => r.dt).sort((a, b) => a - b);
-  $('sN').textContent = S.mod.name;
-  $('sM').innerHTML = [
-    ['Read accuracy', `${ok.length}/${rs.length}`], ['Anticipated', rs.filter(r => r.grade === 'ant').length], ['Med Δt', d.length ? fmt(d[d.length >> 1]) : '–'],
-    ['INT', rs.filter(r => r.res === 'int').length], ['PBU', rs.filter(r => r.res === 'pbu').length], ['Allowed', rs.filter(r => r.res === 'comp').length]
-  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-  $('brk').hidden = true; $('sum').hidden = false; $('again').focus({ preventScroll: true });
-}
-function snap() {
-  const R = G.rep;
-  if (!R || R.phase !== 'ready') return;
-  R.phase = 'live'; R.t = 0; R.frames = []; moveDefs(R, 0);
-  $('ov').hidden = true; chips(); cut(); marks();
-}
-function seek(t) { const R = G.rep; if (R.phase !== 'done') return; R.t = clamp(t, 0, R.tEnd); applyFrame(R); transport(); draw(); }
-
 // ---------- input ----------
-$('mod').innerHTML = MODS.map((m, i) => `<option value="${i}">${m.name}</option>`).join('');
-$('mod').value = save.mod; $('spd').value = String(save.speed); $('teach').checked = save.teach; $('tele').checked = save.tele;
-$('mod').addEventListener('change', e => { save.mod = +e.target.value; persist(); newSession(); });
-$('spd').addEventListener('change', e => { save.speed = +e.target.value; persist(); });
-$('teach').addEventListener('change', e => { save.teach = e.target.checked; persist(); });
-$('tele').addEventListener('change', e => { save.tele = e.target.checked; persist(); draw(); });
-$('ov').addEventListener('click', snap);
-$('chips').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) commit(eligible(G.rep)[+b.dataset.i]); });
+$('plays').addEventListener('click', e => { const b = e.target.closest('.pl'); if (b) select(allPlays().find(o => String(o.p.id) === b.dataset.id)?.p); });
+$('inst').addEventListener('change', e => { G.inst = +e.target.value; $('q').value = ''; list(); select(G.lib.installs[G.inst].groups[0].plays[0]); });
+$('q').addEventListener('input', list);
+$('impB').addEventListener('click', () => { const h = !$('imp').hidden; $('imp').hidden = h; $('impB').setAttribute('aria-expanded', String(!h)); });
+$('bm').href = bookmarklet();
+$('bm').addEventListener('click', e => { e.preventDefault(); msg('Drag this button to your bookmarks bar, then click it while you are on your Hudl Playbook page.'); });
+$('openB').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
+$('saveB').addEventListener('click', () => {
+  if (!G.lib || G.lib.sample) return;
+  const json = JSON.stringify(G.lib.raw).replace(/</g, '\\u003c');
+  const html = TEMPLATE.replace('<body>', `<body>\n<script type="application/json" id="pb-data">${json}<\/script>`);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  a.download = (G.lib.name || 'hudl playbook').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.html';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  msg('Saved. The file holds your plays and the simulator; open it in any browser, or open it here with Open file. Share it only with your team.', true);
+});
+$('forget').addEventListener('click', () => { try { localStorage.removeItem(STORE); } catch (e) {} useLib(SAMPLE); msg('Removed your playbook from this browser. Showing the samples.', true); });
+const dz = $('drop');
+dz.addEventListener('dragover', e => { if (EMBED || !e.dataTransfer?.types?.includes('Files')) return; e.preventDefault(); $('dropov').hidden = false; });
+dz.addEventListener('dragleave', () => { $('dropov').hidden = true; });
+dz.addEventListener('drop', e => { if (EMBED) return; e.preventDefault(); $('dropov').hidden = true; openFile(e.dataTransfer.files[0]); });
 cv.addEventListener('pointerdown', e => {
-  const R = G.rep;
-  if (!R || R.phase !== 'live') return;
-  const f = toField(e);
-  let best = null, bd = 4;
-  for (const p of eligible(R)) { const d = dist(pos(p, R.t), f); if (d < bd) { bd = d; best = p; } }
-  if (best) commit(best);
+  const S = G.S, b = cv.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top, r = Math.max(7, 9.5 * cam.K);
+  let best = null, bd = r * 1.8;
+  for (const q of S.players) { const [x, y] = where(q, G.t, S), d = Math.hypot(X(x) - mx, Y(y) - my); if (d < bd) { bd = d; best = q; } }
+  G.focus = best === G.focus ? null : best; focusInfo(); draw();
 });
-$('next').addEventListener('click', next);
-$('again').addEventListener('click', newSession);
-$('replay').addEventListener('click', () => { seek(0); G.playing = true; transport(); });
-$('reset').addEventListener('click', () => { save.st = {}; persist(); profile(); });
 $('tStart').addEventListener('click', () => { G.playing = false; seek(0); });
-$('tEnd').addEventListener('click', () => { G.playing = false; seek(G.rep.tEnd); });
-$('tBack').addEventListener('click', () => { G.playing = false; seek(G.rep.t - 0.1); });
-$('tFwd').addEventListener('click', () => { G.playing = false; seek(G.rep.t + 0.1); });
-$('tPlay').addEventListener('click', () => { const R = G.rep; if (R.t >= R.tEnd) seek(0); G.playing = !G.playing; transport(); });
-$('scr').addEventListener('input', e => { G.playing = false; seek(+e.target.value / 1000 * G.rep.tEnd); });
-function openRow(e) { const tr = e.target.closest('tr[data-i]'); if (!tr || G.rep.phase === 'live') return; const R = G.sess.reps[+tr.dataset.i]; if (R.phase === 'done') showView(R); }
-$('cut').addEventListener('click', openRow);
-$('cut').addEventListener('keydown', e => { if (e.key === 'Enter') openRow(e); });
+$('tEnd').addEventListener('click', () => { G.playing = false; seek(G.S.Tend); });
+$('tBack').addEventListener('click', () => { G.playing = false; seek(G.t - 0.1); });
+$('tFwd').addEventListener('click', () => { G.playing = false; seek(G.t + 0.1); });
+$('tPlay').addEventListener('click', () => { if (G.t >= G.S.Tend) G.t = 0; G.playing = !G.playing; last = performance.now(); transport(); });
+$('scr').addEventListener('input', e => { G.playing = false; seek(+e.target.value / 1000 * G.S.Tend); });
+$('spd').addEventListener('change', e => { G.speed = +e.target.value; });
+for (const [id, k] of [['oRoutes', 'routes'], ['oZones', 'zones'], ['oNotes', 'notes'], ['oLoop', 'loop']]) { $(id).checked = G.opt[k]; $(id).addEventListener('change', e => { G.opt[k] = e.target.checked; draw(); }); }
 addEventListener('keydown', e => {
-  if (e.target.closest?.('select,input') || e.ctrlKey || e.metaKey || e.altKey) return;
-  const R = G.rep;
-  if (!R) return;
-  if (/^[1-9]$/.test(e.key) && R.phase === 'live') { const p = eligible(R)[+e.key - 1]; if (p) { commit(p); e.preventDefault(); } return; }
-  if (e.key === ' ') { if (R.phase === 'ready') snap(); else if (R.phase === 'done') $('tPlay').click(); e.preventDefault(); return; }
-  if (R.phase !== 'done') return;
-  const k = { ArrowLeft: 'tBack', ArrowRight: 'tFwd', Home: 'tStart', End: 'tEnd', r: 'replay', R: 'replay' }[e.key];
-  if (k) { $(k).click(); e.preventDefault(); }
-  if ((e.key === 'n' || e.key === 'N' || e.key === 'Enter') && !e.target.closest?.('button,tr')) { next(); e.preventDefault(); }
+  if (e.target.closest?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey || !G.S) return;
+  const k = { ' ': 'tPlay', ArrowLeft: 'tBack', ArrowRight: 'tFwd', Home: 'tStart', End: 'tEnd' }[e.key];
+  if (k && !(e.key === ' ' && e.target.closest?.('button,a'))) { $(k).click(); e.preventDefault(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const all = allPlays(), i = all.findIndex(o => o.p === G.play), n = all[clamp(i + (e.key === 'ArrowDown' ? 1 : -1), 0, all.length - 1)];
+    if (n) select(n.p);
+    e.preventDefault();
+  }
 });
-newSession();
+
+// ---------- start ----------
+function start() {
+  const own = $('pb-data');
+  if (own && !EMBED) { try { const lib = normalize(JSON.parse(own.textContent)); if (lib) return useLib(lib, false); } catch (e) {} }
+  if (!EMBED) { try { const s = localStorage.getItem(STORE); if (s) { const lib = normalize(JSON.parse(s)); if (lib) return useLib(lib, false); } } catch (e) {} }
+  useLib(SAMPLE);
+}
+start();
+if (location.hash === '#import' && window.opener) {
+  try { window.opener.postMessage('ballhawk-ready', '*'); } catch (e) {}
+  history.replaceState(null, '', location.pathname + location.search);
+  msg('Waiting for your playbook from Hudl…', true);
+}
 requestAnimationFrame(loop);
 }
 </script>
