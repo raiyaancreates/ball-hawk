@@ -20,6 +20,7 @@ Pick an offensive play and a defensive call and watch them run against each othe
 
 - **Run 500 reps:** success rate, yards per play, completion, explosive, sack and interception rates, a yards histogram and where the ball went.
 - **Matchup table:** the play against every defensive call, best matchup first.
+- **Game-plan card:** compare 2 to 4 defensive calls against one play (or 2 to 4 plays against one call), 500 reps each, on what coaches ask about: success rate, explosive plays (20+ yards), pressure, sacks, interceptions, busts (a 10+ yard catch with nobody within 4 yards, or a 15+ yard run), yards per play and the top 10% of outcomes. Each call lists its worst reps; click one to watch that exact rep, paused just before the throw.
 
 ## Game situation
 
@@ -27,7 +28,11 @@ Set down, distance, field position, quarter, clock and score, and say whether yo
 
 ## Scouting
 
-With a free [CollegeFootballData.com](https://collegefootballdata.com/key) API key, scout any FBS team's season from play-by-play data: run/pass split, yards per pass and run, success rate and explosive rate by down and distance, in the red zone, on goal to go and in the last two minutes of a half, on offense and on defense. The key stays in your browser and is sent only to api.collegefootballdata.com. Scouted teams can be picked as the opponent in Game situation.
+Every FBS team's last three seasons are built in, no key needed: run/pass split, yards per pass and run, success rate and explosive rate by down and distance, in the red zone, on goal to go and in the last two minutes of a half, on offense and on defense. Scouted teams can be picked as the opponent in Game situation.
+
+The data comes from [CollegeFootballData.com](https://collegefootballdata.com) play-by-play. A GitHub Action (`.github/workflows/pages.yml`) runs `tools/build-scout.mjs` on every deploy and every Monday, using the API key from the `CFBD_KEY` repository secret, and publishes only the aggregated tendencies with the site. The key never reaches the browser or the repository. Finished seasons are cached, so a run costs about 20 API calls.
+
+For other seasons or fresher data, the Scouting tab also takes your own free key from [collegefootballdata.com/key](https://collegefootballdata.com/key); it stays in your browser and is sent only to api.collegefootballdata.com.
 
 ## How the simulation works
 
@@ -38,6 +43,6 @@ It is a rule-based model, not a prediction trained on game data:
 - The QB reads his progression in order, throws when the projected window at the catch point is open enough, leads the receiver along his route, and misses by more under pressure and on longer throws.
 - Catches, breakups and interceptions depend on how close the nearest defender is at the catch point; runs depend on blockers against run defenders in the box, with chances of a loss or a breakaway.
 
-Use it to compare plays and calls with each other.
+Use it to compare plays and calls with each other. Known gaps: coverages play zone landmarks rather than true pattern-matching (so match quarters is softer against smash than it should be), and the catch and pressure odds are hand-tuned rather than fitted to real data.
 
 `?embed` shows a compact Lab that cycles through demo matchups; that's the version on raiyaanlikesbread.tech/stuff.

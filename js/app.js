@@ -30,7 +30,7 @@ function show(t) {
   tab = t;
   for (const b of document.querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === t));
   for (const p of document.querySelectorAll('.pane')) p.hidden = p.id !== 'tab-' + t;
-  if (t === 'lab') { fillLabSelects(); requestAnimationFrame(() => { LV.resize(); drawLab(); }); }
+  if (t === 'lab') { fillLabSelects(); renderGpPick(); requestAnimationFrame(() => { LV.resize(); drawLab(); }); }
   if (t === 'sit') { fillOpp(); renderSit(); requestAnimationFrame(() => { SV.resize(); drawSit(); }); }
   if (t === 'book') requestAnimationFrame(() => { EV.resize(); drawEd(); });
   if (t === 'lib') requestAnimationFrame(drawCards);
@@ -490,6 +490,93 @@ $('mxB').addEventListener('click', async () => {
 });
 $('mxBox').addEventListener('click', e => { const tr = e.target.closest('tr[data-k]'); if (!tr) return; L.d = tr.dataset.k; $('labD').value = L.d; L.seed = 1; runRep(); clearOdds(); });
 
+// ===================== game-plan card =====================
+// Compare 2 to 4 calls against the play (or defense) on the field, on what coaches ask about.
+const GP = { mode: 'D', picks: { D: null, O: null }, last: null };
+const GP_DEFAULT = { D: ['lib-c3', 'lib-c0', 'lib-c7'], O: ['lib-mesh', 'lib-smash', 'lib-4verts'] };
+function gpPool(side) {
+  const mine = book().plays.filter(p => p.side === side).map(p => ['b:' + p.id, p]);
+  return [...mine, ...LIBRARY.filter(p => p.side === side && !book().plays.some(q => q.from === p.id)).map(p => ['l:' + p.id, p])];
+}
+function renderGpPick() {
+  const side = GP.mode, pool = gpPool(side), keys = new Set(pool.map(x => x[0]));
+  if (!GP.picks[side]) {
+    const cur = side === 'D' ? L.d : L.o;
+    // a library call the playbook already holds is offered as the playbook's copy
+    const keyOf = k => { if (keys.has(k)) return k; const id = k?.slice(2), mine = book().plays.find(q => q.from === id); return mine ? 'b:' + mine.id : null; };
+    GP.picks[side] = [cur, ...GP_DEFAULT[side].map(id => 'l:' + id)].map(keyOf).filter((k, i, a) => k && a.indexOf(k) === i).slice(0, 3);
+  }
+  GP.picks[side] = GP.picks[side].filter(k => keys.has(k));
+  const fixed = side === 'D' ? getPlay(L.o) : getPlay(L.d);
+  $('gpHelp').textContent = side === 'D'
+    ? `Pick 2 to 4 defensive calls to compare against ${fixed?.name || 'the play on the field'} on ${sitText()}.`
+    : `Pick 2 to 4 plays to compare against ${fixed?.name || 'the defense on the field'} on ${sitText()}.`;
+  $('gpPick').innerHTML = pool.map(([k, p]) => `<label class="chk"><input type="checkbox" data-gk="${esc(k)}" ${GP.picks[side].includes(k) ? 'checked' : ''}> ${esc(p.name)}${k.startsWith('b:') ? ' <span class="mute small">(yours)</span>' : ''}</label>`).join('');
+}
+$('gpPick').addEventListener('change', e => {
+  const k = e.target.dataset.gk; if (!k) return;
+  const a = GP.picks[GP.mode];
+  if (e.target.checked) { if (a.length >= 4) { e.target.checked = false; return; } a.push(k); }
+  else GP.picks[GP.mode] = a.filter(x => x !== k);
+});
+for (const b of document.querySelectorAll('[data-gpm]')) b.addEventListener('click', () => {
+  GP.mode = b.dataset.gpm;
+  for (const x of document.querySelectorAll('[data-gpm]')) x.setAttribute('aria-pressed', String(x === b));
+  $('gpBox').innerHTML = ''; renderGpPick();
+});
+$('gpB').addEventListener('click', async () => {
+  const side = GP.mode, picks = GP.picks[side].map(k => [k, getPlay(k)]).filter(x => x[1]);
+  if (picks.length < 2) { $('gpBox').innerHTML = '<p class="mute">Pick at least two calls to compare.</p>'; return; }
+  const fixedK = side === 'D' ? L.o : L.d, fixed = getPlay(fixedK), s = sitObj(), N = 500;
+  if (!fixed) return;
+  const cols = [];
+  for (const [k, p] of picks) {
+    $('gpBox').innerHTML = `<p class="mute">Simulating ${esc(p.name)} (${cols.length + 1} of ${picks.length}), ${N} reps…</p>`;
+    await new Promise(r => setTimeout(r, 0));
+    const O = side === 'D' ? fixed : p, D = side === 'D' ? p : fixed, o = odds(O, D, N, s, 21);
+    // the reps a coach should watch: the biggest gains against a defense, the worst plays for an offense
+    const reps = o.reps.slice().sort((a, b) => side === 'D' ? b.yards - a.yards : a.yards - b.yards).slice(0, 3);
+    cols.push({ k, p, o, reps });
+  }
+  GP.last = { side, fixedK, cols, s };
+  renderGp();
+});
+function renderGp() {
+  const { side, fixedK, cols } = GP.last, fixed = getPlay(fixedK), def = side === 'D';
+  // [label, value, good-for-offense?, format, note]
+  const M = [
+    ['Success rate', c => c.o.succ / c.o.n, true, pct],
+    ['Explosive (20+ yd)', c => c.o.big / c.o.n, true, pct],
+    ['Pressure', c => c.o.press / c.o.n, false, pct],
+    ['Sack', c => c.o.sack / c.o.n, false, pct],
+    ['Interception', c => c.o.int / c.o.n, false, pct],
+    ['Bust', c => c.o.bust / c.o.n, true, pct],
+    ['Yards / play', c => c.o.avg, true, v => v.toFixed(1)],
+    ['Top 10% of reps gain (yd)', c => c.o.p90, true, v => String(v)]
+  ];
+  const head = cols.map(c => `<th class="n">${esc(c.p.name)}</th>`).join('');
+  const rows = M.map(([lab, f, offGood, fmt]) => {
+    const v = cols.map(f), wantHigh = def ? !offGood : offGood;
+    const best = wantHigh ? Math.max(...v) : Math.min(...v), spread = Math.max(...v) - Math.min(...v);
+    return `<tr><td>${lab}</td>${v.map(x => `<td class="n"><span class="heat ${spread > 0.0001 && x === best ? 'win' : ''}" style="${heat(spread ? (x - Math.min(...v)) / spread : 0.5, wantHigh)}">${fmt(x)}</span></td>`).join('')}</tr>`;
+  }).join('');
+  const reps = `<tr><td>${def ? 'Biggest gains allowed' : 'Worst reps'}<br><span class="small mute">click to watch the moment</span></td>${cols.map((c, i) => `<td class="n"><div class="reps">${c.reps.map((r, j) => `<button data-gc="${i}" data-gr="${j}">${r.outcome === 'sack' ? 'Sack' : r.outcome === 'int' ? 'INT' : r.outcome === 'incomplete' ? 'Inc.' : (r.yards > 0 ? '+' : '') + r.yards + ' yd'}${r.bust ? ' · bust' : ''}</button>`).join('')}</div></td>`).join('')}</tr>`;
+  const order = cols.map(c => ({ c, s: c.o.succ / c.o.n })).sort((a, b) => def ? a.s - b.s : b.s - a.s);
+  const lead = order[0], next = order[1];
+  $('gpBox').innerHTML = `<div class="gpcard"><table><thead><tr><th>vs ${esc(fixed.name)}</th>${head}</tr></thead><tbody>${rows}${reps}</tbody></table></div>
+    <p class="small"><b>${esc(lead.c.p.name)}</b> ${def ? 'holds' : 'beats'} ${esc(fixed.name)} best on ${esc(sitText())}: ${pct(lead.s)} success ${def ? 'allowed' : ''} against ${pct(next.s)} for ${esc(next.c.p.name)}.</p>
+    <p class="note">${GP.last.cols[0].o.n} reps per call. Pressure counts hurried throws, forced hot throws and sacks. Bust: a 10+ yard catch with no defender within 4 yards, or a 15+ yard run. ${def ? 'Outlined: the best number for the defense.' : 'Outlined: the best number for the offense.'}</p>`;
+}
+$('gpBox').addEventListener('click', e => {
+  const b = e.target.closest('button[data-gc]'); if (!b) return;
+  const { side, fixedK, cols } = GP.last, c = cols[+b.dataset.gc], r = c.reps[+b.dataset.gr];
+  if (side === 'D') { L.o = fixedK; L.d = c.k; } else { L.o = c.k; L.d = fixedK; }
+  $('labO').value = L.o; $('labD').value = L.d;
+  L.seed = r.seed; runRep(); clearOdds();
+  L.t = r.keyT; L.playing = false; drawLab();
+  $('labCv').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+});
+
 // ===================== game situation =====================
 const SV = new View($('sitCv'), 0, 1);
 function drawSit() {
@@ -636,6 +723,46 @@ try { $('cKey').value = localStorage.getItem(KEY_STORE) || ''; } catch (e) {}
 $('cKey').addEventListener('change', () => { try { const k = $('cKey').value.trim(); if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch (e) {} });
 $('cForget').addEventListener('click', () => { $('cKey').value = ''; try { localStorage.removeItem(KEY_STORE); } catch (e) {} flash('cMsg', 'Removed the key from this browser.', true); });
 const key = () => $('cKey').value.trim();
+// built-in data: every FBS team, built weekly by the site's GitHub Action (no key in the browser)
+const BUILT = { index: null, seasons: {} };
+async function loadBuilt() {
+  try {
+    const r = await fetch('data/scout/index.json', { cache: 'no-cache' });
+    if (!r.ok) throw 0;
+    BUILT.index = await r.json();
+    if (!BUILT.index.seasons?.length) throw 0;
+    $('bYear').innerHTML = BUILT.index.seasons.map(s => `<option>${s.year}</option>`).join('');
+    await builtTeams();
+  } catch (e) {
+    $('bWrap').hidden = true; $('ownKey').open = true;
+    $('bNote').textContent = 'Built-in team data is not available right now. Use your own key below.';
+  }
+}
+async function builtSeason(y) {
+  if (!BUILT.seasons[y]) { const r = await fetch(`data/scout/${y}.json`); if (!r.ok) throw new Error('Could not load ' + y + ' data.'); BUILT.seasons[y] = await r.json(); }
+  return BUILT.seasons[y];
+}
+async function builtTeams() {
+  const y = $('bYear').value, d = await builtSeason(y), cur = $('bTeam').value;
+  const names = Object.keys(d.teams).sort((a, b) => a.localeCompare(b));
+  $('bTeam').innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
+  if (names.includes(cur)) $('bTeam').value = cur;
+  $('bNote').textContent = `${names.length} FBS teams in ${y}, from CollegeFootballData.com play-by-play, updated ${d.fetched.slice(0, 10)}.`;
+}
+$('bYear').addEventListener('change', () => builtTeams().catch(e => flash('cMsg', e.message)));
+$('bLoad').addEventListener('click', async () => {
+  try {
+    const y = +$('bYear').value, team = $('bTeam').value, d = (await builtSeason(y)).teams[team];
+    if (!d) return;
+    const c = loadCache(), k = `${team}|${y}`;
+    c[k] = d;
+    const keys = Object.keys(c); while (keys.length > 24) delete c[keys.shift()];
+    saveCache(c);
+    cView = k; renderScout();
+    flash('cMsg', `${team} ${y}: ${d.games} games, ${d.plays} offensive snaps. Pick ${team} as the opponent in Game situation to use it.`, true);
+  } catch (e) { flash('cMsg', e.message); }
+});
+loadBuilt();
 $('cTeamsB').addEventListener('click', async () => {
   if (!key()) return flash('cMsg', 'Paste your CollegeFootballData API key first.');
   flash('cMsg', 'Loading FBS teams…', true);
