@@ -116,9 +116,6 @@
       <input type="range" id="lScr" min="0" max="1000" value="0" aria-label="Scrub">
       <span id="lTc" class="mute small"></span>
       <select id="lSpd" aria-label="Speed"><option value="0.35">0.35×</option><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
-      <label class="chk"><input type="checkbox" id="lSep" checked> Separation</label>
-      <label class="chk"><input type="checkbox" id="lTrail" checked> Trails</label>
-      <select id="lModel" aria-label="Catch odds" title="Catch odds: fitted to NFL play-by-play, or the original hand-tuned rule"><option value="data" selected>Catch odds: data-fitted</option><option value="hand">Catch odds: hand-tuned</option></select>
     </div>
   </section>
   <section class="box gp">
@@ -134,11 +131,7 @@
     <section class="box"><div class="ph"><span class="lab">This rep</span></div><div class="pb" id="repBox"></div></section>
     <section class="box">
       <div class="ph"><span class="lab">Odds</span><span class="row tight"><button class="pri" id="oddsB">Run 500 reps</button></span></div>
-      <div class="pb" id="oddsBox"><p class="mute">Runs the matchup 500 times with random speeds, reactions, blocking and throws.</p></div>
-    </section>
-    <section class="box">
-      <div class="ph"><span class="lab">Matchup table</span><span class="row tight"><button id="mxB">vs every call</button></span></div>
-      <div class="pb" id="mxBox"><p class="mute">Runs the selected play against every call on the other side of the ball.</p></div>
+      <div class="pb" id="oddsBox"></div>
     </section>
   </aside>
 </main>

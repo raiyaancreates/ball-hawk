@@ -16,10 +16,9 @@ Build American football playbooks, borrow from famous college schemes, scout rea
 
 ## Lab
 
-Pick an offensive play and a defensive call and watch them run against each other: live separation on every receiver, the QB's progression, pressure, the throw, the catch point and yards after the catch. Then:
+Pick an offensive play and a defensive call and watch them run against each other: separation rings on every receiver, the QB's progression, pressure, the throw, the catch, and the run after it until someone makes the tackle. Then:
 
-- **Run 500 reps:** success rate, yards per play, completion, explosive, sack and interception rates, a yards histogram and where the ball went.
-- **Matchup table:** the play against every defensive call, best matchup first.
+- **Run 500 reps:** success rate, yards per play, completion, explosive, sack and interception rates and a yards histogram.
 - **Game-plan card:** compare 2 to 4 defensive calls against one play (or 2 to 4 plays against one call), 500 reps each, on what coaches ask about: success rate, explosive plays (20+ yards), pressure, sacks, interceptions, busts (a 10+ yard catch with nobody within 4 yards, or a 15+ yard run), yards per play and the top 10% of outcomes. Each call lists its worst reps; click one to watch that exact rep, paused just before the throw.
 
 ## Game situation
@@ -69,7 +68,7 @@ The simulator rows score each simulator's completion rate by depth and pressure 
 | 30+ | no | 1228 | 32% | 31% | 48% |
 | 30+ | yes | 604 | 25% | 26% | 26% |
 
-Across all library matchups, completion went from 56.7% (hand-tuned) to 52.9% (data-fitted). The Lab's "Catch odds" menu switches between the two, so any matchup can be compared both ways.
+Across all library matchups, completion went from 56.7% (hand-tuned) to 52.9% (data-fitted).
 
 **Limits, stated plainly.**
 - The data is NFL, and the site is about college. CollegeFootballData has no air yards, so it can't train this model.
@@ -89,12 +88,16 @@ python tools/train/completion.py <folder> hand.csv data/model fitted.csv
 
 ## How the simulation works
 
-Apart from the catch odds above, it is a rule-based model:
+Apart from the catch odds above, it is a rule-based model that steps every player 20 times a second:
 
-- Players run their routes at position speeds, lose speed at sharp cuts and can be picked by traffic.
-- Zone defenders drop to landmarks and squeeze the nearest threat; man defenders trail their receiver a reaction time behind; rushers beat blocks after a random time, and unblocked rushers force hot throws.
-- The QB reads his progression in order, throws when the projected window at the catch point is open enough, leads the receiver along his route, and misses by more under pressure and on longer throws.
-- Catches use the trained model, adjusted by separation and accuracy; breakups and interceptions depend on how close the nearest defender is at the catch point; runs depend on blockers against run defenders in the box, with chances of a loss or a breakaway.
+- **Movement.** Every player has a top speed and an acceleration limit by position, so nobody changes direction instantly. Receivers slow into sharp breaks and can be picked by traffic. Bodies can't overlap.
+- **Blocking.** Blockers engage defenders, and an engaged defender can only push slowly toward the ball until he sheds the block. In pass protection each lineman takes a rusher and holds him for a random time. On runs each lineman takes the defender in his playside gap; anyone left over climbs to a linebacker. Now and then a defender wins at once and penetrates.
+- **Reading the play.** Defenders don't know it's a run at the snap. Linemen react in about 0.35 s, linebackers in 0.3 s, defensive backs in 0.6 s; until then they play their pass responsibility.
+- **Coverage.** Zone defenders drop to landmarks; deep defenders keep a cushion over the deepest threat and split two vertical routes; underneath defenders carry a seam route to their depth. Man defenders mirror their receiver's movement a reaction time late.
+- **The throw.** The QB reads his progression in order, throws when the projected window at the catch point is open enough, leads the receiver, and misses by more under pressure and on longer throws. Catches use the trained model; breakups and interceptions depend on how close the nearest defender is at the catch point.
+- **Pursuit and tackling.** After the catch or handoff, free defenders take an angle to where the carrier will be, not where he is. The carrier follows his blocking, then cuts away from free defenders. A defender in reach tries a tackle: about 85% are made, fewer from behind, more with a second tackler. A miss leaves the defender on the ground for a moment and slows the carrier. Plays end on a tackle, out of bounds or a touchdown.
+
+Across every library matchup on 1st and 10 it averages about 61% completions, 9 air yards and 9 yards after the catch per completion, 2% interceptions, and 3.6 yards a carry.
 
 Use it to compare plays and calls with each other. Known gaps: coverages play zone landmarks rather than true pattern-matching (so match quarters is softer against smash than it should be), and only the catch odds are fitted to real data.
 
