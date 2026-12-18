@@ -116,7 +116,9 @@
       <label class="inl"><span class="lab">Defense</span> <select id="labD"></select></label>
       <span class="sitchip" id="labSit"></span>
     </div>
+    <div class="gppick multipick" id="lMultiPick" hidden></div>
     <div class="cvwrap"><canvas id="labCv" aria-label="Simulation field"></canvas><div class="banner" id="banner" hidden></div></div>
+    <div class="labgrid" id="labGrid" hidden></div>
     <div class="tp">
       <button id="lPlay" aria-label="Play">▶</button>
       <button id="lRestart" title="Restart this rep">↺</button>
@@ -124,6 +126,8 @@
       <input type="range" id="lScr" min="0" max="1000" value="0" aria-label="Scrub">
       <span id="lTc" class="mute small"></span>
       <select id="lSpd" aria-label="Speed"><option value="0.35">0.35×</option><option value="0.6">0.6×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <button id="lWhole" aria-pressed="false" title="Show the whole field, end zone to end zone">Whole field</button>
+      <button id="lMulti" aria-pressed="false" title="Run the same snap against several defenses at once">Side by side</button>
     </div>
   </section>
   <section class="box gp">

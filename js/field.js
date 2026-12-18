@@ -5,23 +5,32 @@ export class View {
   constructor(cv, yMin = -10, yMax = 25) { this.cv = cv; this.c = cv.getContext('2d'); this.yMin = yMin; this.yMax = yMax; this.W = 0; this.H = 0; }
   resize() {
     const b = this.cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-    this.W = b.width; this.H = b.height;
     this.cv.width = Math.max(1, Math.round(b.width * dpr)); this.cv.height = Math.max(1, Math.round(b.height * dpr));
-    this.c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // rot: lay the field on its side, downfield to the right, like a TV broadcast. Everything still draws
+    // in field-up coordinates; the canvas transform turns it.
+    if (this.rot) { this.W = b.height; this.H = b.width; this.c.setTransform(0, dpr, -dpr, 0, b.width * dpr, 0); }
+    else { this.W = b.width; this.H = b.height; this.c.setTransform(dpr, 0, 0, dpr, 0, 0); }
     this.fit();
   }
   fit() {
     const span = this.yMax - this.yMin;
-    this.k = Math.min(this.W / (FW + 2), this.H / span);
+    // fill: the field always spans the full width, and yMax is the top edge of what shows
+    this.k = this.fill ? this.W / (FW + 2) : Math.min(this.W / (FW + 2), this.H / span);
     this.ox = (this.W - FW * this.k) / 2;
-    this.oy = (this.H - span * this.k) / 2;
+    this.oy = this.fill ? 0 : (this.H - span * this.k) / 2;
   }
+  get span() { return this.H / (this.W / (FW + 2)); } // yards that show top to bottom when filling the width
   X(x) { return this.ox + x * this.k; }
   Y(y) { return this.oy + (this.yMax - y) * this.k; }
   fx(sx) { return (sx - this.ox) / this.k; }
   fy(sy) { return this.yMax - (sy - this.oy) / this.k; }
 }
 
+// text that reads upright even when the field is on its side
+export function text(v, s, x, y) {
+  if (!v.rot) { v.c.fillText(s, x, y); return; }
+  const c = v.c; c.save(); c.translate(x, y); c.rotate(-Math.PI / 2); c.fillText(s, 0, 0); c.restore();
+}
 export function drawField(v, o = {}) {
   const c = v.c, k = v.k;
   c.fillStyle = '#0b0f0c'; c.fillRect(0, 0, v.W, v.H);
@@ -32,17 +41,32 @@ export function drawField(v, o = {}) {
     c.fillStyle = (Math.floor(y / 5) % 2 === 0) ? '#1c5633' : '#1a5030';
     c.fillRect(x0, v.Y(y + 5), x1 - x0, 5 * k + 1);
   }
-  // goal line / end zone, if visible
-  if (o.ytg != null && o.ytg < yhi) {
-    c.fillStyle = 'rgba(76,184,255,.12)'; c.fillRect(x0, v.Y(o.ytg + 10), x1 - x0, 10 * k);
-    c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, v.Y(o.ytg)); c.lineTo(x1, v.Y(o.ytg)); c.stroke();
+  // end zones and goal lines (ytg: yards to the far goal line), and the dark beyond the end lines
+  if (o.ytg != null) {
+    const own = o.ytg - 100;
+    c.fillStyle = 'rgba(76,184,255,.14)'; c.fillRect(x0, v.Y(o.ytg + 10), x1 - x0, 10 * k);
+    c.fillStyle = 'rgba(229,72,77,.12)'; c.fillRect(x0, v.Y(own), x1 - x0, 10 * k);
+    c.fillStyle = '#0b0f0c'; c.fillRect(0, 0, v.W, Math.max(0, v.Y(o.ytg + 10))); c.fillRect(0, v.Y(own - 10), v.W, v.H);
+    c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 3;
+    for (const g of [o.ytg, own]) { c.beginPath(); c.moveTo(x0, v.Y(g)); c.lineTo(x1, v.Y(g)); c.stroke(); }
   }
   c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1;
   for (let y = ylo; y <= yhi; y++) {
-    if (o.ytg != null && y > o.ytg) break;
+    if (o.ytg != null && (y > o.ytg || y < o.ytg - 100)) continue;
     const sy = v.Y(y);
     if (y % 5 === 0) { c.globalAlpha = 0.8; c.beginPath(); c.moveTo(x0, sy); c.lineTo(x1, sy); c.stroke(); c.globalAlpha = 1; }
     else for (const hx of [0.6, HASH[0], HASH[1], FW - 0.6]) { c.beginPath(); c.moveTo(v.X(hx - 0.4), sy); c.lineTo(v.X(hx + 0.4), sy); c.stroke(); }
+  }
+  // yard numbers every 10, counted from the nearer goal line, as painted on a real field
+  if (o.ytg != null) {
+    const fs = Math.max(9, Math.round(k * 1.6));
+    c.font = `800 ${fs}px Inter, 'Segoe UI', system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,255,255,.32)';
+    for (let n = 10; n <= 90; n += 10) {
+      const y = o.ytg - 100 + n; // n yards from our own goal line
+      if (y < ylo - 2 || y > yhi + 2) continue;
+      const lab = String(n <= 50 ? n : 100 - n);
+      text(v, lab, v.X(9), v.Y(y)); text(v, lab, v.X(FW - 9), v.Y(y));
+    }
   }
   c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2;
   c.beginPath(); c.moveTo(x0, 0); c.lineTo(x0, v.H); c.moveTo(x1, 0); c.lineTo(x1, v.H); c.stroke();
@@ -81,7 +105,7 @@ export function drawPlayer(v, x, y, label, side, o = {}) {
     let fs = Math.round(r * 0.95);
     c.font = `700 ${fs}px Inter, 'Segoe UI', system-ui, sans-serif`;
     while (fs > 7 && c.measureText(label).width > r * 1.75) { fs--; c.font = `700 ${fs}px Inter, 'Segoe UI', system-ui, sans-serif`; }
-    c.fillStyle = side === 'O' ? '#0b0f0c' : '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, sx, sy + 0.5);
+    c.fillStyle = side === 'O' ? '#0b0f0c' : '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; text(v, label, sx, sy + 0.5);
   }
   c.globalAlpha = 1;
   if (o.ball) { c.fillStyle = '#9a5a2e'; c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.ellipse(sx + r * 0.8, sy - r * 0.8, r * 0.5, r * 0.32, -0.6, 0, 7); c.fill(); c.stroke(); }

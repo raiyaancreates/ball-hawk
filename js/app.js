@@ -1,5 +1,5 @@
 import { FW, MID, ZONES, FORMATIONS, FRONTS, COVERAGES, ROUTE_TREE, OL_POS, MAN_LABELS, LIBRARY, TEMPLATES, libById, routeFor, applyCoverage, newPlay, clone, uid } from './data.js';
-import { View, drawField, drawPlay, drawPlayer, drawRoute, drawZone, zoneAt } from './field.js';
+import { View, drawField, drawPlay, drawPlayer, drawRoute, drawZone, zoneAt, text } from './field.js';
 import { simulate, odds, rng, successOf, setCompletionModel } from './sim.js';
 import { KEY_STORE, BUCKETS, bucketName, downBucket, bucketsOf, fbsTeams, scoutTeam, loadCache, saveCache } from './scout.js';
 
@@ -377,6 +377,7 @@ function runRep() {
   L.O = getPlay(L.o); L.D = getPlay(L.d);
   if (!L.O || !L.D) return;
   L.sim = simulate(L.O, L.D, { seed: L.seed, record: true, sit: sitObj() });
+  if (L.multi) buildMulti();
   L.t = 0; L.playing = !matchMedia('(prefers-reduced-motion: reduce)').matches || EMBED;
   if (EMBED) $('labSit').textContent = `${L.O.name} vs ${L.D.name}`;
   renderRep(); drawLab();
@@ -390,13 +391,12 @@ function renderRep() {
     ${r.kind === 'pass' && r.target ? `<p class="small mute">Read ${r.readNo || '–'} · thrown at ${r.throwT}s · ${r.sepAtThrow} yd of separation at the throw, ${r.sepAtCatch ?? '–'} yd at the catch point</p>` : ''}
     <ul class="events">${r.events.map(e => `<li><i>${e.t.toFixed(2)}s</i>${esc(e.text)}</li>`).join('')}</ul>`;
 }
-let land = null;
-function drawLab() {
-  if (!LV.W || !L.sim) return;
-  land = null;
-  { const F = L.sim.frames, i = clamp(Math.floor(L.t / 0.05), 0, F.length - 1);
-    if (F[i].ball) { let j = i; while (j + 1 < F.length && F[j + 1].ball) j++; land = F[j].ball; } }
-  const r = L.sim, s = sitObj(), F = r.frames, i = clamp(Math.floor(L.t / 0.05), 0, F.length - 1), f = F[i];
+// one field: a rep r of offense O against defense D at time t, drawn into view V
+function drawRep(V, r, O, D, t) {
+  if (!V.W || !r) return;
+  const s = sitObj(), F = r.frames, i = clamp(Math.floor(t / 0.05), 0, F.length - 1), f = F[i];
+  let land = null;
+  if (f.ball) { let j = i; while (j + 1 < F.length && F[j + 1].ball) j++; land = F[j].ball; }
   // camera: keep the ball, where it's headed and the ball carrier in view, looking about a second ahead
   let lo = -11, hi = 24;
   for (let j = i; j < Math.min(F.length, i + 22); j++) {
@@ -404,49 +404,66 @@ function drawLab() {
     if (q) { hi = Math.max(hi, q[1] + 9); lo = Math.min(lo, q[1] - 5); }
   }
   if (land) hi = Math.max(hi, land[1] + 9);
-  if (hi - lo > 44) lo = hi - 44; // past that, zoom stops and the view pans with the play
-  LV.yMin = lo; LV.yMax = Math.min(hi, s.ytg + 11); if (LV.yMax - LV.yMin < 35) LV.yMin = LV.yMax - 35;
-  LV.fit();
-  drawField(LV, { first: s.dist < s.ytg ? s.dist : null, ytg: s.ytg });
-  const c = LV.c;
+  if (L.whole) { V.fill = false; V.yMin = s.ytg - 110; V.yMax = s.ytg + 10; } // goal line to goal line, end zones included
+  else { // the field fills the width; show the backfield unless the play has gone past what fits, then pan with it
+    V.fill = true;
+    const span = V.span;
+    V.yMax = Math.min(Math.max(lo + span, hi), s.ytg + 10); V.yMin = V.yMax - span;
+  }
+  V.fit();
+  drawField(V, { first: s.dist < s.ytg ? s.dist : null, ytg: s.ytg });
+  const c = V.c;
   // zones the defense is playing
-  L.D.players.forEach(p => { if (p.as?.t === 'zone') drawZone(LV, zoneAt(p.as.z, (L.O.players.find(q => q.pos === 'C')?.x ?? MID) - MID), { fill: 0.03, stroke: 0.14 }); });
+  D.players.forEach(p => { if (p.as?.t === 'zone') drawZone(V, zoneAt(p.as.z, (O.players.find(q => q.pos === 'C')?.x ?? MID) - MID), { fill: 0.03, stroke: 0.14 }); });
   // drawn routes, faint
-  for (const p of L.O.players) if (p.route && !OL_POS.has(p.pos)) drawRoute(LV, p, p.route, { alpha: 0.22 });
+  for (const p of O.players) if (p.route && !OL_POS.has(p.pos)) drawRoute(V, p, p.route, { alpha: 0.22 });
   // the ball carrier's path only
   const bc = f.hold >= 0 ? f.hold : -1;
   if (bc >= 0) {
     let j0 = 0; while (j0 < i && F[j0].hold !== bc) j0++;
     c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath();
-    for (let j = j0; j <= i; j += 2) { const q = F[j].o[bc]; j > j0 ? c.lineTo(LV.X(q[0]), LV.Y(q[1])) : c.moveTo(LV.X(q[0]), LV.Y(q[1])); }
+    for (let j = j0; j <= i; j += 2) { const q = F[j].o[bc]; j > j0 ? c.lineTo(V.X(q[0]), V.Y(q[1])) : c.moveTo(V.X(q[0]), V.Y(q[1])); }
     c.stroke();
   }
   const tackled = r.tackler != null && f.t >= r.tackleT;
-  f.d.forEach(([x, y], k) => drawPlayer(LV, x, y, L.D.players[k].pos, 'D', { alpha: f.down?.[k] ? 0.4 : 1, ring: tackled && k === r.tackler ? '#ffd54a' : null }));
+  f.d.forEach(([x, y], k) => drawPlayer(V, x, y, D.players[k].pos, 'D', { alpha: f.down?.[k] ? 0.4 : 1, ring: tackled && k === r.tackler ? '#ffd54a' : null }));
   f.o.forEach(([x, y], k) => {
     let ring = null;
     if (f.sep && f.phase === 'snap') { const e = r.elig.indexOf(k); if (e >= 0) { const sp = f.sep[e]; ring = sp >= 2.5 ? '#3ecf8e' : sp >= 1.2 ? '#f5b84a' : '#ff6b6b'; } }
-    drawPlayer(LV, x, y, L.O.players[k].pos, 'O', { ring, ball: f.hold === k && !f.ball });
+    drawPlayer(V, x, y, O.players[k].pos, 'O', { ring, ball: f.hold === k && !f.ball });
   });
   if (tackled) {
     const [x, y] = f.o[bc >= 0 ? bc : 0];
     c.font = '800 12px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillStyle = '#ffd54a';
-    c.fillText('TACKLE', LV.X(x), LV.Y(y) - Math.max(7, LV.k * 0.85) - 6);
+    c.textBaseline = 'middle'; text(V, 'TACKLE', V.X(x), V.Y(y) - Math.max(7, V.k * 0.85) - 12);
   }
   if (land) { // where the ball will come down
     c.strokeStyle = '#ffd54a'; c.lineWidth = 2; c.setLineDash([4, 4]);
-    const lx = LV.X(land[0]), ly = LV.Y(land[1]), rr = Math.max(8, LV.k * 1.1);
+    const lx = V.X(land[0]), ly = V.Y(land[1]), rr = Math.max(8, V.k * 1.1);
     c.beginPath(); c.arc(lx, ly, rr, 0, 7); c.stroke(); c.setLineDash([]);
     c.beginPath(); c.moveTo(lx - rr * 0.5, ly); c.lineTo(lx + rr * 0.5, ly); c.moveTo(lx, ly - rr * 0.5); c.lineTo(lx, ly + rr * 0.5); c.stroke();
   }
   if (f.ball) {
-    const [x, y, h] = f.ball, sz = Math.max(5, LV.k * 0.45) * (1 + h * 0.6);
-    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(LV.X(x), LV.Y(y), sz * 0.7, sz * 0.35, 0, 0, 7); c.fill();
-    c.fillStyle = '#9a5a2e'; c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.ellipse(LV.X(x), LV.Y(y) - h * 18, sz, sz * 0.6, -0.5, 0, 7); c.fill(); c.stroke();
+    const [x, y, h] = f.ball, sz = Math.max(5, V.k * 0.45) * (1 + h * 0.6);
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(V.X(x), V.Y(y), sz * 0.7, sz * 0.35, 0, 0, 7); c.fill();
+    c.fillStyle = '#9a5a2e'; c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.ellipse(V.X(x), V.Y(y) - h * 18, sz, sz * 0.6, -0.5, 0, 7); c.fill(); c.stroke();
   }
-  const end = i >= F.length - 1;
-  $('banner').hidden = !end; $('banner').textContent = r.text; $('banner').className = 'banner ' + (r.success ? 'good' : 'bad');
-  $('lScr').value = Math.round(L.t / (F.length * 0.05) * 1000); $('lTc').textContent = L.t.toFixed(2) + ' s';
+  return i >= F.length - 1;
+}
+// the length of what's on screen: one rep, or the longest of the side-by-side reps
+const labT = () => L.multi ? Math.max(...L.multi.map(m => m.sim.frames.length)) * 0.05 : L.sim ? L.sim.frames.length * 0.05 : 0;
+function drawLab() {
+  if (!L.sim) return;
+  if (L.multi) {
+    for (const m of L.multi) {
+      const end = drawRep(m.V, m.sim, L.O, m.D, L.t);
+      m.res.textContent = end ? m.sim.text : ''; m.res.className = 'mres ' + (end ? (m.sim.success ? 'good' : 'bad') : '');
+    }
+  } else {
+    const end = drawRep(LV, L.sim, L.O, L.D, L.t);
+    $('banner').hidden = !end; $('banner').textContent = L.sim.text; $('banner').className = 'banner ' + (L.sim.success ? 'good' : 'bad');
+  }
+  $('lScr').value = Math.round(L.t / labT() * 1000); $('lTc').textContent = L.t.toFixed(2) + ' s';
   $('lPlay').textContent = L.playing ? '❚❚' : '▶'; $('lPlay').setAttribute('aria-label', L.playing ? 'Pause' : 'Play');
 }
 observe($('labCv'), LV, drawLab);
@@ -455,7 +472,7 @@ const DEMOS = [['lib-mesh', 'lib-c1'], ['lib-smash', 'lib-c2'], ['lib-4verts', '
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (tab === 'lab' && L.sim && L.playing) {
-    const T = L.sim.frames.length * 0.05;
+    const T = labT();
     L.t += dt * L.speed;
     if (L.t >= T) { L.t = T; L.playing = false; if (EMBED) embedWait = 1.6; }
     drawLab();
@@ -465,11 +482,16 @@ function loop(now) {
   }
   requestAnimationFrame(loop);
 }
-$('lPlay').addEventListener('click', () => { if (!L.sim) return; if (L.t >= L.sim.frames.length * 0.05 - 0.01) L.t = 0; L.playing = !L.playing; last = performance.now(); drawLab(); });
+$('lPlay').addEventListener('click', () => { if (!L.sim) return; if (L.t >= labT() - 0.01) L.t = 0; L.playing = !L.playing; last = performance.now(); drawLab(); });
 $('lRestart').addEventListener('click', () => { L.t = 0; L.playing = true; last = performance.now(); drawLab(); });
 $('lNew').addEventListener('click', () => { L.seed++; runRep(); });
-$('lScr').addEventListener('input', e => { if (!L.sim) return; L.playing = false; L.t = +e.target.value / 1000 * L.sim.frames.length * 0.05; drawLab(); });
+$('lScr').addEventListener('input', e => { if (!L.sim) return; L.playing = false; L.t = +e.target.value / 1000 * labT(); drawLab(); });
 $('lSpd').addEventListener('change', e => { L.speed = +e.target.value; });
+$('lWhole').addEventListener('click', e => {
+  L.whole = !L.whole; e.currentTarget.setAttribute('aria-pressed', String(L.whole));
+  LV.rot = L.whole; LV.resize(); // the single field turns on its side; the tall side-by-side cells keep it upright
+  drawLab();
+});
 
 function oddsHtml(o, O) {
   const tiles = [['Success rate', pct(o.succ / o.n)], ['Yards / play', o.avg.toFixed(1)]];
@@ -504,6 +526,54 @@ $('oddsB').addEventListener('click', () => {
   setTimeout(() => { const o = odds(L.O, L.D, 500, sitObj()); $('oddsBox').innerHTML = oddsHtml(o, L.O); requestAnimationFrame(() => drawHist(o.yards)); }, 20);
 });
 const heat = (v, good) => { const g = good ? v : 1 - v, h = Math.round(clamp(g, 0, 1) * 120); return `background:hsl(${h} 55% 22%);color:hsl(${h} 70% 78%)`; };
+
+// ===================== side by side =====================
+// The same snap (same seed, same offense) against 2 to 4 defenses at once, on one clock.
+L.multiKeys = null;
+function multiPicker() {
+  const pool = gpPool('D'), keys = new Set(pool.map(x => x[0]));
+  if (!L.multiKeys) L.multiKeys = [L.d, ...['lib-c3', 'lib-c0', 'lib-c4'].map(id => { const mine = book().plays.find(q => q.from === id); return mine ? 'b:' + mine.id : 'l:' + id; })].filter((k, i, a) => keys.has(k) && a.indexOf(k) === i).slice(0, 3);
+  L.multiKeys = L.multiKeys.filter(k => keys.has(k));
+  $('lMultiPick').innerHTML = `<span class="lab">Defenses (2 to 4)</span>` + pool.map(([k, p]) => `<label class="chk"><input type="checkbox" data-mk="${esc(k)}" ${L.multiKeys.includes(k) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('');
+}
+function buildMulti() {
+  const grid = $('labGrid'), keys = L.multiKeys.filter(k => getPlay(k));
+  grid.style.setProperty('--cols', keys.length === 4 ? 2 : keys.length);
+  grid.className = 'labgrid n' + keys.length;
+  const old = L.multi || [];
+  L.multi = keys.map((k, n) => {
+    let m = old[n];
+    if (!m) {
+      const cell = document.createElement('div'); cell.className = 'mcell';
+      cell.innerHTML = '<div class="mhead"><b></b><span class="mres"></span></div><div class="cvwrap"><canvas></canvas></div>';
+      grid.appendChild(cell);
+      m = { cell, V: new View(cell.querySelector('canvas'), -11, 24), res: cell.querySelector('.mres') };
+      observe(cell.querySelector('canvas'), m.V, drawLab);
+    }
+    m.D = getPlay(k); m.k = k;
+    m.cell.querySelector('.mhead b').textContent = m.D.name;
+    m.sim = simulate(L.O, m.D, { seed: L.seed, record: true, sit: sitObj() });
+    return m;
+  });
+  for (const m of old.slice(keys.length)) m.cell.remove();
+  // the list on the right: how each defense fared on this snap
+  $('repBox').innerHTML = `<p><b>${esc(L.O.name)}</b>, same snap against each defense:</p><ul class="events">${L.multi.map(m => `<li><i>${m.sim.success ? '✔' : '✘'}</i>${esc(m.D.name)}: ${esc(m.sim.text)}</li>`).join('')}</ul>`;
+}
+function setMulti(on) {
+  $('lMulti').setAttribute('aria-pressed', String(on));
+  $('lMultiPick').hidden = !on; $('labGrid').hidden = !on; $('labCv').parentElement.hidden = on;
+  $('labD').disabled = on;
+  if (on) { multiPicker(); L.multi = L.multi || []; buildMulti(); L.t = 0; L.playing = true; last = performance.now(); }
+  else { for (const m of L.multi || []) m.cell.remove(); L.multi = null; renderRep(); requestAnimationFrame(() => { LV.resize(); drawLab(); }); }
+  drawLab();
+}
+$('lMulti').addEventListener('click', () => setMulti(!L.multi));
+$('lMultiPick').addEventListener('change', e => {
+  const k = e.target.dataset.mk; if (!k) return;
+  if (e.target.checked) { if (L.multiKeys.length >= 4) { e.target.checked = false; return; } L.multiKeys.push(k); }
+  else { if (L.multiKeys.length <= 2) { e.target.checked = true; return; } L.multiKeys = L.multiKeys.filter(x => x !== k); }
+  buildMulti(); L.t = 0; L.playing = true; last = performance.now(); drawLab();
+});
 
 // ===================== game-plan card =====================
 // Compare 2 to 4 calls against the play (or defense) on the field, on what coaches ask about.
@@ -837,7 +907,7 @@ else show(location.hash === '#lab' ? 'lab' : location.hash === '#library' ? 'lib
 requestAnimationFrame(loop);
 
 // catch odds fitted to NFL play-by-play (tools/train); the hand-tuned rule is the fallback
-fetch('data/model/completion.json').then(r => r.ok ? r.json() : null).then(m => {
+fetch('data/model/completion.json' + new URL(import.meta.url).search).then(r => r.ok ? r.json() : null).then(m => {
   if (!m) return;
   setCompletionModel(m); if (L.O && L.D) runRep();
 }).catch(() => {});
@@ -850,7 +920,7 @@ const TOUR = [
   { tab: 'book', sel: '#ed', title: 'Draw your plays', body: 'Pick a play on the left. Drag players to set the formation (offense stays behind the blue line of scrimmage, defense in front of it). Select a player to give him a route from the route tree, or switch to Draw route and click out your own.' },
   { tab: 'book', sel: '#insp', title: 'Set up the play', body: 'Name it, mark it as a pass, run or RPO, and put the quarterback\u2019s reads in order. When it\u2019s ready, Simulate in Lab tests it against a defense.' },
   { tab: 'lib', sel: '#cards', title: 'Borrow from the greats', body: 'The Scheme library holds well-known college concepts and coverages. Open one to see how it works, then add it to your playbook or send it straight to the Lab.' },
-  { tab: 'lab', sel: '#labCv', title: 'Watch it play out', body: 'Pick an offense and a defense and watch one snap: blockers engage, the quarterback works his reads, the dashed yellow ring shows where the ball will land, and the play ends on a tackle. New rep replays it with different reactions; Run 500 reps gives the odds.' },
+  { tab: 'lab', sel: '#labCv', title: 'Watch it play out', body: 'Pick an offense and a defense and watch one snap: blockers engage, the quarterback works his reads, the dashed yellow ring shows where the ball will land, and the play ends on a tackle. New rep replays it with different reactions, Whole field shows end zone to end zone, Side by side runs the same snap against several defenses at once, and Run 500 reps gives the odds.' },
   { tab: 'lab', sel: '.gp', title: 'Make a game plan', body: 'The game-plan card runs 2 to 4 calls side by side, 500 reps each: success rate, big plays, pressure, sacks and interceptions. Click any of the worst reps to watch exactly how it went wrong.' },
   { tab: 'sit', sel: '#tab-sit', title: 'Plan for the moment', body: 'Set the down, distance, field position and what you expect the other side to call. Rank calls finds which plays in your playbook work best right then.' },
   { tab: 'scout', sel: '#tab-scout .box', title: 'Scout an opponent', body: 'Load a real college team\u2019s tendencies from play-by-play data: how often they run or pass by down and distance, and how well it works. Use it to set up the Game situation.' },
