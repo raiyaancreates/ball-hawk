@@ -34,15 +34,68 @@ The data comes from [CollegeFootballData.com](https://collegefootballdata.com) p
 
 For other seasons or fresher data, the Scouting tab also takes your own free key from [collegefootballdata.com/key](https://collegefootballdata.com/key); it stays in your browser and is sent only to api.collegefootballdata.com.
 
+## Completion model
+
+The catch odds are trained on real data, not hand-tuned. `tools/train/completion.py` fits a LightGBM model on 56,589 NFL pass attempts (2022 to 2024, [nflverse](https://github.com/nflverse/nflverse-data) play-by-play, CC-BY-4.0). It predicts P(complete) from what the simulator knows at the throw: air yards, inside or outside the numbers, and pressure. Depth and pressure are constrained to only lower the odds. Every number below is on the 2025 season (18,270 throws), which no model saw.
+
+| Model | Brier | Log loss | AUC | Calibration error (ECE) |
+|---|---|---|---|---|
+| League average (no features) | 0.2296 | 0.6518 | 0.500 | 0.0065 |
+| Hand-tuned simulator rules | 0.2497 | 0.7071 | 0.547 | 0.1911 |
+| Data-calibrated simulator | 0.2198 | 0.6423 | 0.648 | 0.0838 |
+| Logistic regression (depth spline, side, hit) | 0.2048 | 0.5980 | 0.688 | 0.0243 |
+| LightGBM, simulator features (shipped) | 0.2036 | 0.5952 | 0.691 | 0.0158 |
+| LightGBM, all pre-throw features | 0.1994 | 0.5856 | 0.710 | 0.0111 |
+
+![Calibration on the held-out season](data/model/calibration.svg)
+
+The simulator rows score each simulator's completion rate by depth and pressure as a prediction. The hand-tuned rules were worse than guessing the league average. They completed 15 to 29 yard throws about 70% of the time, where the NFL completes about 40%. They also made short throws too hard.
+
+**How the simulator uses it.** At the catch point, the model's probability for that depth, side and pressure becomes the baseline. The rep's own separation (+0.6 log-odds per yard) and throw accuracy (-1.0 per yard off target) move it up or down. `tools/train/fit-sim.mjs` then fits one offset per depth band and pressure, so that across every library matchup the simulator completes passes at the rates the model predicts:
+
+| Depth (air yards) | Pressured | Simulated throws | Model | Data-fitted sim | Hand-tuned sim |
+|---|---|---|---|---|---|
+| behind LOS | no | 276 | 78% | 78% | 97% |
+| 0-4 | no | 1904 | 76% | 76% | 65% |
+| 0-4 | yes | 244 | 64% | 62% | 51% |
+| 5-9 | no | 1348 | 69% | 69% | 59% |
+| 5-9 | yes | 196 | 56% | 57% | 49% |
+| 10-14 | no | 1304 | 64% | 64% | 48% |
+| 10-14 | yes | 328 | 54% | 51% | 49% |
+| 15-19 | no | 480 | 53% | 53% | 78% |
+| 15-19 | yes | 44 | 47% | 36% | 36% |
+| 20-29 | no | 1668 | 38% | 38% | 68% |
+| 20-29 | yes | 292 | 29% | 28% | 59% |
+| 30+ | no | 1228 | 32% | 31% | 48% |
+| 30+ | yes | 604 | 25% | 26% | 26% |
+
+Across all library matchups, completion went from 56.7% (hand-tuned) to 52.9% (data-fitted). The Lab's "Catch odds" menu switches between the two, so any matchup can be compared both ways.
+
+**Limits, stated plainly.**
+- The data is NFL, and the site is about college. CollegeFootballData has no air yards, so it can't train this model.
+- Play-by-play has no tracking. The model never sees separation, so separation's effect comes from the simulator, not from data. [Big Data Bowl](https://www.kaggle.com/c/nfl-big-data-bowl-2025) tracking data could fit that too, but its competition rules limit publishing a model.
+- "Pressure" in the data is a QB hit. In the simulator it's any hurry, which is broader, so a hurried throw counts as half a hit.
+- Only catch odds are fitted. Route timing, coverage behaviour, sacks and interceptions are still rules.
+
+Retrain: download `play_by_play_<season>.parquet` from nflverse into a folder as `pbp_<season>.parquet`. Then run:
+
+```
+node tools/train/sim-throws.mjs hand.csv
+python tools/train/completion.py <folder> hand.csv data/model
+node tools/train/fit-sim.mjs
+node tools/train/sim-throws.mjs fitted.csv --model data/model/completion.json
+python tools/train/completion.py <folder> hand.csv data/model fitted.csv
+```
+
 ## How the simulation works
 
-It is a rule-based model, not a prediction trained on game data:
+Apart from the catch odds above, it is a rule-based model:
 
 - Players run their routes at position speeds, lose speed at sharp cuts and can be picked by traffic.
 - Zone defenders drop to landmarks and squeeze the nearest threat; man defenders trail their receiver a reaction time behind; rushers beat blocks after a random time, and unblocked rushers force hot throws.
 - The QB reads his progression in order, throws when the projected window at the catch point is open enough, leads the receiver along his route, and misses by more under pressure and on longer throws.
-- Catches, breakups and interceptions depend on how close the nearest defender is at the catch point; runs depend on blockers against run defenders in the box, with chances of a loss or a breakaway.
+- Catches use the trained model, adjusted by separation and accuracy; breakups and interceptions depend on how close the nearest defender is at the catch point; runs depend on blockers against run defenders in the box, with chances of a loss or a breakaway.
 
-Use it to compare plays and calls with each other. Known gaps: coverages play zone landmarks rather than true pattern-matching (so match quarters is softer against smash than it should be), and the catch and pressure odds are hand-tuned rather than fitted to real data.
+Use it to compare plays and calls with each other. Known gaps: coverages play zone landmarks rather than true pattern-matching (so match quarters is softer against smash than it should be), and only the catch odds are fitted to real data.
 
 `?embed` shows a compact Lab that cycles through demo matchups; that's the version on raiyaanlikesbread.tech/stuff.

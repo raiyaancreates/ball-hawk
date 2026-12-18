@@ -1,6 +1,6 @@
 import { FW, MID, ZONES, FORMATIONS, FRONTS, COVERAGES, ROUTE_TREE, OL_POS, MAN_LABELS, LIBRARY, TEMPLATES, libById, routeFor, applyCoverage, newPlay, clone, uid } from './data.js';
 import { View, drawField, drawPlay, drawPlayer, drawRoute, drawZone, zoneAt } from './field.js';
-import { simulate, odds, rng, successOf } from './sim.js';
+import { simulate, odds, rng, successOf, setCompletionModel } from './sim.js';
 import { KEY_STORE, BUCKETS, bucketName, downBucket, bucketsOf, fbsTeams, scoutTeam, loadCache, saveCache } from './scout.js';
 
 const $ = id => document.getElementById(id);
@@ -818,3 +818,19 @@ L.o = 'b:' + (book().plays.find(p => p.side === 'O')?.id || ''); if (!getPlay(L.
 if (EMBED) { L.o = 'l:' + DEMOS[0][0]; L.d = 'l:' + DEMOS[0][1]; show('lab'); }
 else show(location.hash === '#lab' ? 'lab' : location.hash === '#library' ? 'lib' : 'book');
 requestAnimationFrame(loop);
+
+// catch odds fitted to NFL play-by-play (tools/train); the Lab can switch back to the hand-tuned rule
+let MODEL = null;
+const MODEL_KEY = 'gridironlab.catchModel';
+function applyModel() {
+  const on = MODEL && $('lModel').value === 'data';
+  setCompletionModel(on ? MODEL : null);
+  try { localStorage.setItem(MODEL_KEY, $('lModel').value); } catch (e) {}
+}
+fetch('data/model/completion.json').then(r => r.ok ? r.json() : null).then(m => {
+  if (!m) throw 0;
+  MODEL = m;
+  try { if (localStorage.getItem(MODEL_KEY) === 'hand') $('lModel').value = 'hand'; } catch (e) {}
+  applyModel(); if (L.O && L.D) runRep();
+}).catch(() => { $('lModel').value = 'hand'; $('lModel').disabled = true; $('lModel').title = 'The trained model could not be loaded'; });
+$('lModel').addEventListener('change', () => { applyModel(); runRep(); clearOdds(); });

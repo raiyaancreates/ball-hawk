@@ -12,6 +12,28 @@ const expo = (R, m) => -Math.log(1 - R()) * m;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const sig = x => 1 / (1 + Math.exp(-x));
+const logit = p => Math.log(p / (1 - p));
+
+// Data-calibrated catch odds (data/model/completion.json, trained by tools/train/completion.py on NFL
+// play-by-play). The model gives the chance a throw at this depth, side and pressure is caught; the rep's
+// own separation and accuracy move it up or down, around offsets fitted so the simulator's completion
+// rates by depth match the model's (tools/train/fit-sim.mjs). Without a model, the hand-tuned rule is used.
+let CM = null;
+export const CATCH = { SEP: 0.6, MISS: 1.0, BINS: [0, 5, 10, 15, 20, 30] };
+export function setCompletionModel(m) { CM = m && m.grid ? m : null; }
+export const completionModel = () => CM;
+export const depthBin = air => { let b = 0; for (const e of CATCH.BINS) if (air >= e) b++; return b; };
+export function modelBase(air, outside, pressured, m = CM) {
+  const a = Math.max(m.air_min, Math.min(m.air_max, air)), i = Math.floor(a) - m.air_min, f = a - Math.floor(a);
+  const row = k => { const r0 = m.grid[i][k], r1 = (m.grid[i + 1] || m.grid[i])[k]; return r0 + (r1 - r0) * f; };
+  const c = outside ? 2 : 0;
+  // the simulator's "pressured" is a hurry, broader than the data's QB hit: count it as half a hit
+  return pressured ? (row(c) + row(c + 1)) / 2 : row(c);
+}
+function modelCatch(air, outside, pressured, sep, miss) {
+  const off = CM.sim_offsets?.[depthBin(air)]?.[pressured ? 1 : 0] ?? -CATCH.SEP * 2;
+  return sig(logit(modelBase(air, outside, pressured)) + CATCH.SEP * Math.min(sep, 6) - CATCH.MISS * miss + off);
+}
 
 const O_SPEED = { X: 7.6, Z: 7.6, H: 7.4, Y: 7.0, F: 7.0, RB: 7.3, FB: 6.5, QB: 6.3 };
 const D_SPEED = { C: 7.5, NB: 7.4, S: 7.3, FS: 7.3, SS: 7.2, W: 6.9, M: 6.8, I: 6.7, B: 6.9, O: 6.6, E: 6.3, T: 5.6, N: 5.5 };
@@ -299,9 +321,12 @@ export function simulate(O, D0, opt = {}) {
       const trailing = dfd && vl > 1 && ((dfd.x - land.x) * tvx + (dfd.y - land.y) * tvy) / vl < -0.2;
       if (trailing) dd += 0.9; res.airYds = Math.round(land.y);
       ball = null;
-      if (dr > 1.3) { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Incomplete to ${target.pos}: off target`; ev(t, 'Incomplete'); done = t; }
+      const outside = Math.abs(land.x - MID) > 9.5;
+      res.outside = outside; res.pressuredAtThrow = pressured;
+      const pCatch = CM ? modelCatch(land.y, outside, pressured, dd, dr) : 0.93 * sig((dd - 0.75) * 2.6) * (1 - 0.2 * dr / 1.3);
+      if (dr > (CM ? 2 : 1.3)) { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Incomplete to ${target.pos}: off target`; ev(t, 'Incomplete'); done = t; }
       else if (dd < dr + 0.4 && R() < (dd < 1 ? 0.1 * (1 - dd) + (pressured ? 0.03 : 0) : 0.003)) { phase = 'over'; res.outcome = 'int'; res.yards = 0; res.text = `Intercepted by ${dfd.pos}`; ev(t, 'Interception'); done = t; }
-      else if (R() < 0.93 * sig((dd - 0.75) * 2.6) * (1 - 0.2 * dr / 1.3)) {
+      else if (R() < pCatch) {
         phase = 'yac'; holder = target; catchY = land.y; holder.x = land.x; holder.y = land.y;
         let n = 1e9, over = false;
         for (const d of def) { n = Math.min(n, dist(d, land)); if (d.y > land.y + 2 && Math.abs(d.x - land.x) < 12) over = true; }
