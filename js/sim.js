@@ -227,7 +227,8 @@ export function simulate(O, D0, opt = {}) {
     }
   }
   // when each defender works out that it is a run (they all play the pass until then)
-  for (const d of def) d.readT = d.react + (DL_POS.has(d.pos) ? 0.35 : LB_POS.has(d.pos) ? 0.3 : 0.6) + R() * 0.35 * V;
+  // linebackers are held a beat by the mesh fake on a run
+  for (const d of def) d.readT = d.react + (DL_POS.has(d.pos) ? 0.35 : LB_POS.has(d.pos) ? (kind === 'run' ? 0.55 : 0.3) : 0.6) + R() * 0.35 * V;
 
   const cover = def.filter(d => d.as.t !== 'rush');
   const aimFor = pick => {
@@ -249,7 +250,7 @@ export function simulate(O, D0, opt = {}) {
   const release = d => { const b = d.eng; if (b) { b.eng = null; b.cool = t + 0.45; } d.eng = null; };
   const ballSpot = () => carrierNow || qb;
   // how long a run block holds: usually long enough, now and then the defender wins at once
-  const runHold = d => R() < 0.18 * V ? 0.25 + R() * 0.4 : Math.max(0.5, (DL_POS.has(d.pos) ? 2.1 : LB_POS.has(d.pos) ? 1.5 : 1.2) + gauss(R) * 0.6 * V);
+  const runHold = d => R() < 0.12 * V ? 0.25 + R() * 0.4 : Math.max(0.5, (DL_POS.has(d.pos) ? 2.1 : LB_POS.has(d.pos) ? 1.5 : 1.2) + gauss(R) * 0.6 * V);
   const lean = gauss(R) * 1.4 * V; // which crease this runner favours
   function blockStep(b) {
     if (b.eng) { // stay between the defender and the ball
@@ -300,7 +301,7 @@ export function simulate(O, D0, opt = {}) {
     }
     let tx = c.x + clamp(push * 10 + lean, -4, 4);
     tx = clamp(tx, 1.5, FW - 1.5);
-    move(c, tx, c.y + 6, c.speed * 0.93, dt, false); // a step slower with the ball
+    move(c, tx, c.y + 6, c.speed * 0.9, dt, false); // a step slower with the ball
   }
   function endPlay(c, text, evText) {
     ev(t, evText);
@@ -318,6 +319,7 @@ export function simulate(O, D0, opt = {}) {
       d.try = t; n++;
       let p = d.eng ? 0.3 : DL_POS.has(d.pos) ? 0.84 : LB_POS.has(d.pos) ? 0.87 : 0.8;
       if (d.y < c.y - 0.4 && !isSack) p -= 0.12; // from behind
+      if (phase === 'yac' && t - (res.catchT ?? -9) < 0.3) p += 0.1; // there as the ball arrives: the receiver is still securing it
       if (isSack) p = d.eng ? 0.3 : 0.75;
       p += 0.12 * (n - 1);
       if (R() < p) { res.tackler = def.indexOf(d); res.tackleT = t; return d; }
@@ -377,7 +379,7 @@ export function simulate(O, D0, opt = {}) {
         }
       }
       // after the throw, defenders near the landing spot or covering the target break on the ball
-      if (phase === 'air' && t > throwT + 0.32 && (d.man === target || dist(d, land) < 9)) { d.onBall = true; move(d, land.x, land.y, d.speed * 0.97, dt); continue; }
+      if (phase === 'air' && t > throwT + 0.32 && (d.man === target || dist(d, land) < 15)) { d.onBall = true; move(d, land.x, land.y, d.speed * 0.97, dt); continue; }
       const c = carrierNow;
       if (c && (phase === 'yac' ? t > (d.yacT ??= d.onBall ? t : t + 0.12 + R() * 0.25) : t > d.readT)) {
         // deep defenders hold their ground until the runner shows he is through the line
@@ -489,7 +491,10 @@ export function simulate(O, D0, opt = {}) {
       if (dr > (CM ? 2 : 1.3)) { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Incomplete to ${target.pos}: off target`; ev(t, 'Incomplete'); done = t; }
       else if (dd < dr + 1.0 && R() < (dd < 1.6 ? 0.32 * (1.6 - dd) / 1.6 + (pressured ? 0.03 : 0) : 0.004)) { phase = 'over'; res.outcome = 'int'; res.yards = 0; res.text = `Intercepted by ${dfd.pos}`; ev(t, 'Interception'); done = t; }
       else if (R() < pCatch) {
-        phase = 'yac'; holder = target; catchY = land.y; holder.x = land.x; holder.y = land.y; holder.free = true;
+        res.catchT = t; phase = 'yac'; holder = target; catchY = land.y; holder.x = land.x; holder.y = land.y; holder.free = true;
+        // securing the ball costs speed: more on a reach, a deep ball or with a defender on him
+        const keep = clamp(0.75 - 0.12 * dr - (land.y > 15 ? 0.15 : 0) - (dd < 2 ? 0.15 : 0), 0.25, 0.75);
+        holder.vx *= keep; holder.vy *= keep; holder.vel *= keep;
         let n = 1e9;
         for (const d of def) n = Math.min(n, dist(d, land));
         res.openBy = +n.toFixed(1);
