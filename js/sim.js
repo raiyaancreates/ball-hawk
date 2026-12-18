@@ -35,6 +35,7 @@ function modelCatch(air, outside, pressured, sep, miss) {
   return sig(logit(modelBase(air, outside, pressured)) + CATCH.SEP * Math.min(sep, 6) - CATCH.MISS * miss + off);
 }
 
+const DL_POS = new Set(['E', 'T', 'N', 'DT', 'DE']), LB_POS = new Set(['W', 'M', 'B', 'O', 'I']);
 const O_SPEED = { X: 7.6, Z: 7.6, H: 7.4, Y: 7.0, F: 7.0, RB: 7.3, FB: 6.5, QB: 6.3 };
 const D_SPEED = { C: 7.5, NB: 7.4, S: 7.3, FS: 7.3, SS: 7.2, W: 6.9, M: 6.8, I: 6.7, B: 6.9, O: 6.6, E: 6.3, T: 5.6, N: 5.5 };
 
@@ -51,6 +52,43 @@ function along(path, s) {
   while (L[i] < s) i++;
   const f = (s - L[i - 1]) / ((L[i] - L[i - 1]) || 1);
   return { x: pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, y: pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, i };
+}
+// Move toward a point with limited acceleration: players speed up, slow down and turn like bodies, not cursors.
+// vbase: the speed of whatever the target point is tracking, so a defender keeps pace instead of braking.
+function move(a, tx, ty, vmax, dt, brake = true, vbase = 0) {
+  const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
+  const want = d < 1e-6 ? 0 : brake ? Math.min(vmax, vbase + Math.sqrt(2 * a.acc * 0.8 * d)) : vmax;
+  let ex = (d < 1e-6 ? 0 : dx / d * want) - a.vx, ey = (d < 1e-6 ? 0 : dy / d * want) - a.vy;
+  const e = Math.hypot(ex, ey), lim = a.acc * dt;
+  if (e > lim) { ex *= lim / e; ey *= lim / e; }
+  a.vx += ex; a.vy += ey;
+  a.x = clamp(a.x + a.vx * dt, 0.3, FW - 0.3); a.y += a.vy * dt;
+  a.vel = Math.hypot(a.vx, a.vy);
+}
+// Steer toward a velocity (rather than a point), with the same acceleration limit.
+function moveVel(a, wx, wy, vmax, dt) {
+  const w = Math.hypot(wx, wy); if (w > vmax) { wx *= vmax / w; wy *= vmax / w; }
+  let ex = wx - a.vx, ey = wy - a.vy;
+  const e = Math.hypot(ex, ey), lim = a.acc * dt;
+  if (e > lim) { ex *= lim / e; ey *= lim / e; }
+  a.vx += ex; a.vy += ey;
+  a.x = clamp(a.x + a.vx * dt, 0.3, FW - 0.3); a.y += a.vy * dt;
+  a.vel = Math.hypot(a.vx, a.vy);
+}
+// Run along a route: aim a little ahead on the path, and slow down into sharp breaks.
+function followPath(a, dt) {
+  const P = a.path, q = along(P, a.s);
+  let vmax = a.speed;
+  const i = q.i;
+  if (i >= 1 && i < P.pts.length - 1) {
+    const u = [P.pts[i][0] - P.pts[i - 1][0], P.pts[i][1] - P.pts[i - 1][1]], w = [P.pts[i + 1][0] - P.pts[i][0], P.pts[i + 1][1] - P.pts[i][1]];
+    const ang = Math.acos(clamp((u[0] * w[0] + u[1] * w[1]) / ((Math.hypot(...u) * Math.hypot(...w)) || 1), -1, 1));
+    if (ang > 0.3) vmax = Math.min(vmax, clamp(8 - 3 * ang, 3.2, a.speed) + Math.sqrt(2 * a.acc * Math.max(0, P.L[i] - a.s)));
+  }
+  const look = along(P, a.s + 0.9);
+  if (a.end === 'sit' && a.s >= P.len - 0.05) { move(a, P.pts[P.pts.length - 1][0], P.pts[P.pts.length - 1][1], 2, dt); return; }
+  move(a, clamp(look.x, 1, FW - 1), look.y, vmax, dt, a.s > P.len - 1); // stay a yard inside the sideline
+  if (dist(a, q) < 1.4) a.s = Math.min(P.len, a.s + a.vel * dt);
 }
 function step(a, tx, ty, v, dt) {
   const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy), m = v * dt;
@@ -121,7 +159,6 @@ export function simulate(O, D0, opt = {}) {
   };
   const box = Math.round(def.reduce((s, d) => s + fit(d), 0) * 10) / 10;
   const runBlockers = off.filter(a => (a.role === 'ol' || a.role === 'blk') && a.y > -3 && Math.abs(a.x - ballX) <= 8).length;
-  const deepCount = def.filter(d => (d.as.t === 'zone' && ZONES[d.as.z]?.deep)).length;
 
   let kind = O.kind, decision = '';
   const carrier = off.find(a => a.p.id === O.carrier) || off.find(a => a.pos === 'RB') || qb;
@@ -139,21 +176,12 @@ export function simulate(O, D0, opt = {}) {
     else { kind = 'run'; decision = r ? `${B} run defenders for ${runBlockers} blockers, ${mine} on ${theirs} outside: handed it off.` : `Handed it off.`; }
   }
   const frames = [];
-  const res = { kind, decision, events: [] };
+  const res = { kind, decision, events: [], box, blockers: runBlockers };
   const ev = (t, text) => { if (done < 0) res.events.push({ t, text }); };
   let t = 0, done = -1, ball = null, holder = null, phase = 'snap';
-
-  // ---------- run setup ----------
-  let runY = 0;
-  if (kind === 'run') {
-    const adv = runBlockers - box + (carrier === qb ? 1 : 0);
-    const heavyRush = rushers.length >= 6 ? 0.05 : 0;
-    let y = 4.1 + 1.25 * adv + gauss(R) * 2.6 * V;
-    if (R() < clamp(0.08 - 0.03 * adv + heavyRush, 0.03, 0.25)) y = -(0.5 + R() * 3);
-    else if (R() < clamp(0.07 + 0.025 * adv + (deepCount < 2 ? 0.015 : 0), 0.02, 0.2)) y += 7 + expo(R, 11);
-    runY = Math.round(clamp(y, -5, sit.ytg));
-    res.box = box; res.blockers = runBlockers;
-  }
+  const all = [...off, ...def];
+  for (const a of off) a.acc = a.role === 'ol' ? 7 : a.role === 'qb' ? 9 : 11;
+  for (const d of def) d.acc = DL_POS.has(d.pos) ? 8 : LB_POS.has(d.pos) ? 9.5 : 11;
 
   // ---------- pass setup ----------
   const reads = (O.reads?.length ? O.reads.map(id => elig.find(e => e.p.id === id)).filter(Boolean) : []);
@@ -163,20 +191,43 @@ export function simulate(O, D0, opt = {}) {
   const quick = O.kind === 'rpo' || firstDepth <= 7;
   const t0 = kind === 'pass' && O.kind === 'rpo' ? 0.55 : quick ? (under ? 1.15 : 0.95) : (under ? 1.75 : 1.45);
   const dropY = under ? (quick ? -4 : -7.5) : (quick ? -5.8 : -7);
+  const blockers = off.filter(a => a.role === 'ol' || a.role === 'blk');
   let hot = false;
   // pass protection: each blocker takes the nearest rusher; the rest come free
   if (kind === 'pass') {
-    const blockers = off.filter(a => a.role === 'ol' || a.role === 'blk');
     const free = new Set(rushers), pairs = [];
     for (const b of blockers) for (const r of rushers) { const k = dist(b, r); if (k < 10) pairs.push([k, b, r]); }
     pairs.sort((a, c) => a[0] - c[0]);
-    for (const [, b, best] of pairs) {
-      if (b.on || !free.has(best)) continue;
-      { free.delete(best); best.blocker = b; b.on = best; best.win = (best.pos === 'E' || best.pos === 'O' ? 2.75 : best.pos === 'T' || best.pos === 'N' ? 3.15 : 2.95) + gauss(R) * 0.8 * V; }
+    for (const [, b, r] of pairs) {
+      if (b.on || !free.has(r)) continue;
+      free.delete(r); r.blocker = b; b.on = r;
+      r.win = (r.pos === 'E' || r.pos === 'O' ? 2.9 : r.pos === 'T' || r.pos === 'N' ? 3.3 : 3.1) + gauss(R) * 0.8 * V;
     }
     res.rushers = rushers.length; res.protectors = blockers.length; res.free = free.size;
     hot = free.size > 0;
   }
+  // run blocking: each lineman takes the defender in his playside gap, working from the playside back;
+  // linemen left over climb to the second level (the seek logic in blockStep)
+  if (kind === 'run') {
+    // the run's direction: where its cut point is, relative to the ball
+    const rp = carrier.p.route?.pts || [], cut = rp[1] || rp[0], dir = Math.sign((cut?.[0] ?? ballX) - ballX) || 1;
+    const ol = blockers.filter(b => b.role === 'ol' && b.p.route?.name !== 'pull').sort((a, b) => (b.x - a.x) * dir);
+    const front = def.filter(d => Math.abs(d.x - ballX) < 10 && d.y < 6.5);
+    const taken = new Set();
+    for (const b of ol) {
+      let best = null, bs = 1e9;
+      for (const d of front) {
+        if (taken.has(d)) continue;
+        const side = (d.x - b.x) * dir, k = Math.hypot(d.x - b.x, d.y - b.y);
+        if (side < -1.2 || k > 6) continue;
+        const score = k + (d.y > 2.5 ? 2.5 : 0) + (side < 0 ? 1.5 : 0); // playside first, the down lineman before the linebacker
+        if (score < bs) { bs = score; best = d; }
+      }
+      if (best) { b.assign = best; taken.add(best); }
+    }
+  }
+  // when each defender works out that it is a run (they all play the pass until then)
+  for (const d of def) d.readT = d.react + (DL_POS.has(d.pos) ? 0.35 : LB_POS.has(d.pos) ? 0.3 : 0.6) + R() * 0.35 * V;
 
   const cover = def.filter(d => d.as.t !== 'rush');
   const aimFor = pick => {
@@ -191,97 +242,208 @@ export function simulate(O, D0, opt = {}) {
     return { ax, ay, T, w };
   };
   const sepOf = e => { let m = 1e9; for (const d of cover) { const k = dist(d, e); if (k < m) m = k; } return m; };
-  let readIdx = 0, target = null, throwT = 0, land = null, arrive = 0, catchY = 0, yac = 0, pressured = false;
+  let readIdx = 0, target = null, throwT = 0, land = null, arrive = 0, catchY = 0, pressured = false, carrierNow = null;
 
-  for (; t <= 8; t += dt) {
+  // ---------- blocking ----------
+  const engage = (b, d, until) => { b.eng = d; d.eng = b; d.shed = until; d.gapX = d.x; };
+  const release = d => { const b = d.eng; if (b) { b.eng = null; b.cool = t + 0.45; } d.eng = null; };
+  const ballSpot = () => carrierNow || qb;
+  // how long a run block holds: usually long enough, now and then the defender wins at once
+  const runHold = d => R() < 0.18 * V ? 0.25 + R() * 0.4 : Math.max(0.5, (DL_POS.has(d.pos) ? 2.1 : LB_POS.has(d.pos) ? 1.5 : 1.2) + gauss(R) * 0.6 * V);
+  const lean = gauss(R) * 1.4 * V; // which crease this runner favours
+  function blockStep(b) {
+    if (b.eng) { // stay between the defender and the ball
+      const d = b.eng, g = ballSpot(), dx = g.x - d.x, dy = g.y - d.y, l = Math.hypot(dx, dy) || 1;
+      move(b, d.x + dx / l * 0.85, d.y + dy / l * 0.85, 6.5, dt);
+      return;
+    }
+    if (kind === 'pass' && b.on && !b.on.won) {
+      const r = b.on, dx = qb.x - r.x, dy = qb.y - r.y, l = Math.hypot(dx, dy) || 1;
+      move(b, r.x + dx / l * 1.0, r.y + dy / l * 1.0, 6, dt);
+      if (dist(b, r) < 1.15) engage(b, r, r.win);
+      return;
+    }
+    // a pulling blocker runs his path first
+    if (b.path && b.p.route?.name === 'pull' && b.s < b.path.len) { followPath(b, dt); return; }
+    if ((b.cool ?? 0) > t) { move(b, b.x, b.y, 0, dt); return; }
+    const as = b.assign;
+    if (as && !as.eng && !(as.down > t)) {
+      // get to his playside shoulder, then engage
+      move(b, as.x, as.y - 0.3, b.role === 'ol' ? 5 : 6.5, dt);
+      if (dist(b, as) < 1.15) { b.assign = null; engage(b, as, t + runHold(as)); }
+      return;
+    }
+    if (as && as.eng) b.assign = null;
+    // otherwise find the nearest defender nobody has blocked and get in his way
+    let best = null, bd = kind === 'pass' ? 3 : 4.5;
+    for (const d of def) {
+      if (d.eng || d.down > t || (d.free ?? 0) > t || (kind === 'pass' && d.as.t !== 'rush')) continue;
+      const k = dist(b, d); if (k < bd && d.y > b.y - 2.5) { bd = k; best = d; }
+    }
+    if (best) {
+      move(b, best.x, best.y, b.role === 'ol' ? 5 : 6.5, dt);
+      if (bd < 1.15) engage(b, best, t + (kind === 'pass' ? Math.max(0.35, 1.4 + gauss(R) * 0.55 * V) : runHold(best)));
+    } else if (b.path && b.s < b.path.len) followPath(b, dt);
+    else if (kind === 'pass') move(b, b.x, Math.max(b.p.y - 1.5, b.y - 1), 3, dt);
+    else move(b, b.x, b.y + 1, 2, dt);
+  }
+
+  // ---------- ball carrier: follow the design behind the line, then run to daylight ----------
+  function carry(c) {
+    if (!c.free && c.path && c.s < c.path.len && c.y < 1.5) { followPath(c, dt); return; }
+    c.free = true;
+    let push = 0;
+    for (const d of def) {
+      if (d.eng || d.down > t) continue;
+      const dx = c.x - d.x, dy = d.y - c.y, k = Math.hypot(dx, dy);
+      if (k < 7 && dy > -1.5) push += Math.sign(dx || (c.x < MID ? 1 : -1)) / (k * k + 0.6) * (dy > 0 ? 1 : 0.5);
+    }
+    let tx = c.x + clamp(push * 10 + lean, -4, 4);
+    tx = clamp(tx, 1.5, FW - 1.5);
+    move(c, tx, c.y + 6, c.speed * 0.93, dt, false); // a step slower with the ball
+  }
+  function endPlay(c, text, evText) {
+    ev(t, evText);
+    phase = 'over'; done = t;
+    res.yards = Math.round(Math.min(c.y, sit.ytg));
+    res.text = text.replace('%Y', res.yards) + (res.yards >= sit.ytg ? ', touchdown' : '');
+  }
+  // contact: free defenders within reach try to bring the ball carrier down
+  function tackles(c, isSack) {
+    let n = 0;
+    for (const d of def) {
+      if (d.down > t || (d.try ?? -9) > t - 0.45 || (d.eng && !isSack)) continue; // a blocked defender can't make the tackle
+      const k = dist(d, c);
+      if (k > (d.eng ? 0.75 : 1.45)) continue; // a free defender can reach and dive
+      d.try = t; n++;
+      let p = d.eng ? 0.3 : DL_POS.has(d.pos) ? 0.84 : LB_POS.has(d.pos) ? 0.87 : 0.8;
+      if (d.y < c.y - 0.4 && !isSack) p -= 0.12; // from behind
+      if (isSack) p = d.eng ? 0.3 : 0.75;
+      p += 0.12 * (n - 1);
+      if (R() < p) { res.tackler = def.indexOf(d); res.tackleT = t; return d; }
+      d.down = t + 0.6; if (d.eng) release(d);
+      c.vx *= 0.55; c.vy *= 0.55;
+      ev(t, isSack ? `QB slips the ${d.pos}` : `Missed tackle by ${d.pos}`);
+    }
+    return null;
+  }
+
+  for (; t <= 9; t += dt) {
+    carrierNow = phase === 'yac' ? holder : kind === 'run' && holder ? holder : null;
     // ----- offense -----
     for (const a of off) {
       a.hist.push([a.x, a.y]);
-      if (a === holder && phase === 'yac') { step(a, a.x, a.y + 5, a.speed, dt); continue; }
-      if (a === target && phase === 'air') { step(a, land.x, land.y, a.speed, dt); continue; }
-      if (a === qb && kind === 'pass' && phase !== 'yac') {
-        if (a.path) { a.s += 5 * dt; const q = along(a.path, a.s); step(a, q.x, q.y, 6, dt); }
-        else if (phase === 'snap') step(a, a.x, dropY, under ? 6.5 : 3.5, dt);
+      if (phase === 'over') { moveVel(a, 0, 0, a.speed, dt); continue; }
+      if (a === carrierNow && phase !== 'over') { carry(a); continue; }
+      if (a === target && phase === 'air') {
+        const dx = land.x - a.x, dy = land.y - a.y, k = Math.hypot(dx, dy), left = Math.max(arrive - t, dt);
+        const behind = a.vel > 1 && (dx * a.vx + dy * a.vy) / a.vel < 0;
+        if (behind) moveVel(a, a.vx * 0.5, a.vy * 0.5, a.speed, dt); // throttle down and let it come to him
+        else move(a, land.x, land.y, Math.min(a.speed, k / left + 0.5), dt, false);
         continue;
       }
-      if (kind === 'run' && a === carrier) {
-        if (t < 0.45 && a !== qb) continue; // mesh point
-        if (a.s < a.path?.len) { a.vel = Math.min(a.speed, a.vel + 10 * dt); a.s += a.vel * dt; const q = along(a.path, a.s); step(a, q.x, q.y, a.speed * 1.2, dt); }
-        else step(a, a.x, a.y + 5, a.speed, dt);
+      if (a === qb && kind === 'pass') {
+        if (phase === 'over' || phase === 'yac') { move(a, a.x, a.y, 0, dt); continue; }
+        if (a.path) followPath(a, dt);
+        else move(a, a.x, phase === 'snap' ? dropY : a.y, under ? 6.5 : 4, dt);
         continue;
       }
-      if (a.on && kind === 'pass') { // engaged pass blocker sits between his rusher and the quarterback
-        const r = a.on;
-        if (!r.won) { const dx = qb.x - r.x, dy = qb.y - r.y, l = Math.hypot(dx, dy) || 1; step(a, r.x + dx / l * 0.9, r.y + dy / l * 0.9, 6, dt); }
-        continue;
+      if (kind === 'run' && a === carrier && !holder) { followPath(a, dt); continue; } // to the mesh
+      if (kind === 'run' && a === qb && carrier !== qb) { // hand off, then carry out the fake
+        const g = holder ? { x: a.p.x - (carrier.p.x - a.p.x) * 0.3, y: a.p.y - 2.5 } : carrier.path ? along(carrier.path, 1.6) : carrier;
+        move(a, g.x, g.y, 4.5, dt); continue;
       }
-      if (!a.path) continue;
-      if (a.role === 'ol' && kind === 'pass' && !a.on) { step(a, a.x, Math.max(a.p.y - 1.5, a.y - 1), 3, dt); continue; }
-      const prev = along(a.path, a.s).i;
-      a.vel = Math.min(a.speed, a.vel + 11 * dt);
-      a.s = Math.min(a.path.len, a.s + a.vel * dt);
-      const q = along(a.path, a.s);
-      if (q.i !== prev && q.i > 1 && q.i < a.path.pts.length - 1) {
-        // cut: sharp breaks cost speed, which is where separation comes from
-        const P = a.path.pts, i = q.i - 1, u = [P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]], w = [P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]];
-        const ang = Math.acos(clamp((u[0] * w[0] + u[1] * w[1]) / ((Math.hypot(...u) * Math.hypot(...w)) || 1), -1, 1));
-        if (ang > 0.6) a.vel *= clamp(1 - ang / 3.2, 0.35, 0.9);
+      if (a.role === 'ol' || a.role === 'blk' || (a.end === 'block' && a.s >= (a.path?.len ?? 0))) { blockStep(a); continue; }
+      if (!a.path) { move(a, a.x, a.y, 0, dt); continue; }
+      if (phase === 'yac' || (kind === 'run' && holder)) { // receivers turn into blockers once someone else has the ball
+        if (a.s >= a.path.len || phase === 'yac') { blockStep(a); continue; }
       }
-      step(a, q.x, q.y, a.speed * 1.3, dt);
-      if (a.end === 'block' && a.s >= a.path.len) a.vel = 0;
+      followPath(a, dt);
     }
     // ----- defense -----
-    const ballSpot = phase === 'air' ? land : holder ? holder : kind === 'run' && t >= 0.45 ? carrier : qb;
     for (const d of def) {
+      if (phase === 'over') { moveVel(d, 0, 0, d.speed, dt); continue; }
+      if (d.down > t) { move(d, d.x, d.y, 0, dt); continue; }
       if (t < d.react) continue;
+      if (d.eng) {
+        if (t >= d.shed) {
+          if (kind === 'pass' && phase === 'snap' && d.as.t === 'rush') { if (!d.won) ev(t, `${d.pos} beats his block`); d.won = true; d.free = t + 1.5; }
+          release(d);
+        }
+        else if (kind === 'pass') { const g = ballSpot(); move(d, g.x, g.y, d.speed * 0.1, dt); continue; }
+        else { // on a run he holds his gap and works upfield; he can lean a step toward the ball, no more
+          const g = ballSpot();
+          move(d, d.gapX + clamp(g.x - d.gapX, -1, 1), Math.min(d.y + 0.4, Math.max(g.y, -0.5)), d.speed * 0.18, dt); continue;
+        }
+      }
       // after the throw, defenders near the landing spot or covering the target break on the ball
-      if (phase === 'air' && t > throwT + 0.32 && (d.man === target || dist(d, land) < 9)) { step(d, land.x, land.y, d.speed * 0.95, dt); continue; }
-      if (phase === 'yac' || (kind === 'run' && (t > 0.9 || d.as.t === 'rush'))) {
-        const c = phase === 'yac' ? holder : carrier;
-        if (kind === 'run' && d.as.t !== 'rush' && ZONES[d.as.z]?.deep && c.y < 3) { step(d, d.x, d.y - 0.3, 2, dt); continue; }
-        const lead = 0.35 * dist(d, c) / d.speed;
-        const blocked = kind === 'run' && d.y < 3 && t < 1.3 + (d.p.id.charCodeAt(1) % 5) * 0.15 && Math.abs(d.x - ballX) < 6;
-        step(d, c.x + (c.vx || 0) * lead, c.y + (c.vy || 0) * lead, d.speed * (blocked ? 0.25 : 1), dt);
+      if (phase === 'air' && t > throwT + 0.32 && (d.man === target || dist(d, land) < 9)) { d.onBall = true; move(d, land.x, land.y, d.speed * 0.97, dt); continue; }
+      const c = carrierNow;
+      if (c && (phase === 'yac' ? t > (d.yacT ??= d.onBall ? t : t + 0.12 + R() * 0.25) : t > d.readT)) {
+        // deep defenders hold their ground until the runner shows he is through the line
+        if (phase !== 'yac' && d.as.t === 'zone' && ZONES[d.as.z]?.deep && c.y < 1.5 && t < 1.6) { move(d, d.x, d.y, 1, dt); continue; }
+        if (DL_POS.has(d.pos) && c.y > d.y + 4 && c.vy > 2) { moveVel(d, 0, 0, d.speed, dt); continue; }
+        let T = dist(d, c) / d.speed;
+        for (let k = 0; k < 4; k++) T = Math.min(2.5, Math.hypot(c.x + c.vx * T - d.x, c.y + c.vy * T - d.y) / d.speed);
+        move(d, clamp(c.x + c.vx * T, 0.3, FW - 0.3), c.y + c.vy * T, d.speed, dt, false);
         continue;
       }
-      if (d.as.t === 'rush') {
-        if (d.blocker && !d.won) { if (t > d.win) { d.won = true; ev(t, `${d.pos} beats his block`); } else { step(d, qb.x, qb.y, 0.4, dt); continue; } }
-        step(d, qb.x, qb.y, d.blocker ? 6 : Math.min(d.speed, 6.6), dt);
-        continue;
-      }
-      if (d.as.t === 'spy') { step(d, qb.x, 5, d.speed, dt); continue; }
+      if (kind === 'run' && d.as.t === 'rush') { move(d, d.x, Math.min(d.y, 0.3) - 1.2, d.speed * 0.8, dt); continue; }
+      if (d.as.t === 'rush') { move(d, qb.x, qb.y, d.blocker && !d.won ? 6 : Math.min(d.speed, 6.6), dt, false); continue; }
+      if (d.as.t === 'spy') { move(d, qb.x, 5, d.speed, dt); continue; }
       if (d.as.t === 'man' && d.man) {
         const h = d.man.hist, k = Math.max(0, h.length - 1 - Math.round(d.react * 0.7 / dt));
         const [hx, hy] = h[k] || [d.man.x, d.man.y], side = Math.sign(ballX - hx) || 1;
         // traffic: a man defender who runs into another receiver gets picked and loses a step
         const picked = elig.some(e => e !== d.man && Math.abs(e.x - d.x) < 1.2 && Math.abs(e.y - d.y) < 1.2);
         if (picked && !d.picked) { d.picked = t; ev(t, `${d.pos} picked by traffic`); }
-        step(d, hx + side * 0.6, hy + 0.7, d.speed * (picked || (d.picked && t - d.picked < 0.35) ? 0.3 : 1), dt);
+        // mirror the receiver's movement from a reaction time ago, and close the gap gradually
+        const [px, py] = h[Math.max(0, k - 1)] || [hx, hy], rvx = (hx - px) / dt, rvy = (hy - py) / dt;
+        const gx = hx + side * 0.6 - d.x, gy = hy + 0.7 - d.y, gain = 1.6;
+        moveVel(d, rvx + gx * gain, rvy + gy * gain, d.speed * (picked || (d.picked && t - d.picked < 0.35) ? 0.3 : 1), dt);
         continue;
       }
       const Z = ZONES[d.as.z] || ZONES.robber, lx = Z.x + shift, ly = Z.y;
-      let tx = lx, ty = ly;
+      let tx = lx, ty = ly, vb = 0;
       if (Z.deep) {
-        let thr = null;
-        for (const e of elig) if (e.y > ly - 9 && Math.abs(e.x - lx) < Z.r && (!thr || e.y > thr.y)) thr = e;
-        if (thr) { tx = lx + 0.7 * (thr.x - lx); ty = Math.max(ly - 3, thr.y + 2.5); }
+        // stay deeper than the deepest threat in his area; with two vertical threats, split them
+        const thr = elig.filter(e => e.y > ly - 10 && Math.abs(e.x - lx) < Z.r * 1.5).sort((a, b) => b.y - a.y);
+        // bail to the landmark's depth at the snap, then keep a cushion over the deepest threat
+        if (thr.length >= 2) { tx = lx + 0.85 * ((thr[0].x + thr[1].x) / 2 - lx); ty = Math.max(ly, thr[0].y + 4); vb = thr[0].vel; }
+        else if (thr.length) { tx = lx + 0.75 * (thr[0].x - lx); ty = Math.max(ly, thr[0].y + 4); vb = thr[0].vel; }
+        // depth first: a deep defender still short of his depth gets there before working sideways
+        if (d.y < ty - 2) tx = d.x + clamp(tx - d.x, -1.5, 1.5);
       } else {
         let thr = null, bd = Z.r * 1.35;
         for (const e of elig) { const k = Math.hypot(e.x - lx, e.y - ly); if (k < bd) { bd = k; thr = e; } }
-        if (thr) { tx = lx + 0.7 * (thr.x - lx); ty = Math.min(ly + 3, ly + 0.7 * (thr.y - ly)); }
+        if (thr) {
+          tx = lx + 0.7 * (thr.x - lx);
+          // a vertical route through his area gets carried (walled) to about 8 yards past his landmark
+          ty = thr.vy > 3 && thr.y > ly - 2 ? Math.min(ly + 8, thr.y + 0.5) : Math.min(ly + 3, ly + 0.7 * (thr.y - ly));
+          vb = thr.vel * 0.7;
+        }
       }
-      const back = d.y < ty && t < 1.2;
-      step(d, tx, ty, d.speed * (back ? 0.82 : 0.95), dt);
+      move(d, tx, ty, d.speed * 0.95, dt, true, vb);
+    }
+    // ----- bodies don't pass through each other -----
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const a = all[i], b = all[j];
+      if (a.eng === b || b.eng === a || (a.down > t) || (b.down > t)) continue;
+      // the ball carrier bumps off blockers and blocked defenders; free defenders get a tackle attempt instead
+      const cx = a === carrierNow ? b : b === carrierNow ? a : null;
+      if (cx && def.includes(cx) && !cx.eng) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, k = Math.hypot(dx, dy);
+      if (k > 0 && k < 0.8) { const m = (0.8 - k) / 2 / k; a.x -= dx * m; a.y -= dy * m; b.x += dx * m; b.y += dy * m; }
     }
 
     // ----- events -----
     if (kind === 'pass' && phase === 'snap') {
-      const near = Math.min(...rushers.map(r => (r.blocker && !r.won) ? 1e9 : dist(r, qb)));
+      let near = 1e9;
+      for (const r of rushers) if (!r.eng) near = Math.min(near, dist(r, qb));
       if (near < 3 && !pressured) { pressured = true; ev(t, 'Pressure'); }
-      if (near < 1) {
-        if (R() < 0.78) { phase = 'over'; res.outcome = 'sack'; res.yards = Math.round(qb.y); res.text = `Sacked for ${-Math.round(qb.y)} yd`; ev(t, 'Sack'); done = t; }
-        else { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = 'Throwaway under pressure'; ev(t, 'Thrown away'); done = t; }
-      } else if (t >= t0) {
+      const sacker = near < 1.0 ? tackles(qb, true) : null;
+      if (sacker) { ev(t, `Sacked by ${sacker.pos}`); phase = 'over'; done = t; res.outcome = 'sack'; res.yards = Math.round(qb.y); res.text = `Sacked by the ${sacker.pos} for ${-res.yards} yd`; }
+      else if (t >= t0) {
         const need = pressured ? 0.6 : 1.1;
         let pick = null, aim = null;
         if (hot && t < t0 + 0.2) {
@@ -325,37 +487,50 @@ export function simulate(O, D0, opt = {}) {
       res.outside = outside; res.pressuredAtThrow = pressured;
       const pCatch = CM ? modelCatch(land.y, outside, pressured, dd, dr) : 0.93 * sig((dd - 0.75) * 2.6) * (1 - 0.2 * dr / 1.3);
       if (dr > (CM ? 2 : 1.3)) { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Incomplete to ${target.pos}: off target`; ev(t, 'Incomplete'); done = t; }
-      else if (dd < dr + 0.4 && R() < (dd < 1 ? 0.1 * (1 - dd) + (pressured ? 0.03 : 0) : 0.003)) { phase = 'over'; res.outcome = 'int'; res.yards = 0; res.text = `Intercepted by ${dfd.pos}`; ev(t, 'Interception'); done = t; }
+      else if (dd < dr + 1.0 && R() < (dd < 1.6 ? 0.32 * (1.6 - dd) / 1.6 + (pressured ? 0.03 : 0) : 0.004)) { phase = 'over'; res.outcome = 'int'; res.yards = 0; res.text = `Intercepted by ${dfd.pos}`; ev(t, 'Interception'); done = t; }
       else if (R() < pCatch) {
-        phase = 'yac'; holder = target; catchY = land.y; holder.x = land.x; holder.y = land.y;
-        let n = 1e9, over = false;
-        for (const d of def) { n = Math.min(n, dist(d, land)); if (d.y > land.y + 2 && Math.abs(d.x - land.x) < 12) over = true; }
+        phase = 'yac'; holder = target; catchY = land.y; holder.x = land.x; holder.y = land.y; holder.free = true;
+        let n = 1e9;
+        for (const d of def) n = Math.min(n, dist(d, land));
         res.openBy = +n.toFixed(1);
-        yac = Math.max(0, n + (trailing ? 2 : 0) - 1) * 1.25 + expo(R, 1.4);
-        if (!over && n > 3.5 && R() < 0.55) yac += expo(R, 18);
-        yac = Math.min(yac, sit.ytg - catchY);
         ev(t, `Caught by ${target.pos}`);
       } else if (dd < 2.5) { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Broken up, intended for ${target.pos}`; ev(t, 'Pass broken up'); done = t; }
       else { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Incomplete to ${target.pos}: dropped`; ev(t, 'Dropped'); done = t; }
-    } else if (phase === 'yac' && holder.y >= catchY + yac - 0.05) {
-      phase = 'over'; done = t; res.outcome = 'complete'; res.yac = Math.round(yac); res.yards = Math.round(catchY + yac);
-      res.text = `Complete to ${holder.pos} for ${res.yards} yd` + (res.yards >= sit.ytg ? ', touchdown' : '');
-      ev(t, res.yards >= sit.ytg ? 'Touchdown' : 'Tackled');
     } else if (kind === 'run' && phase === 'snap') {
-      if (t >= 0.45 && carrier !== qb && !holder) { holder = null; ev(t, `Handoff to ${carrier.pos}`); phase = 'run'; }
-      if (carrier === qb && t >= 0.45) phase = 'run';
-    } else if (phase === 'run' && t > 0.6 && carrier.y >= runY - 0.05) {
-      phase = 'over'; done = t; res.outcome = 'run'; res.yards = runY; res.carrier = carrier.pos;
-      res.text = `${carrier.pos} run for ${runY} yd` + (runY >= sit.ytg ? ', touchdown' : '');
-      ev(t, runY >= sit.ytg ? 'Touchdown' : 'Tackled');
+      if (carrier === qb ? t >= 0.3 : (dist(qb, carrier) < 1.3 && t > 0.3) || t > 0.85) {
+        holder = carrier; phase = 'run';
+        if (carrier !== qb) ev(t, `Handoff to ${carrier.pos}`);
+      }
+    }
+    // the ball carrier: touchdown, out of bounds or tackled
+    const c = phase === 'yac' || phase === 'run' ? holder : null;
+    if (c) {
+      const who = phase === 'yac' ? `Complete to ${c.pos} for %Y yd` : `${c.pos} run for %Y yd`;
+      if (phase === 'yac') res.outcome = 'complete'; else { res.outcome = 'run'; res.carrier = c.pos; }
+      if (c.y >= sit.ytg) endPlay(c, who, 'Touchdown');
+      else if (c.x <= 0.35 || c.x >= FW - 0.35) endPlay(c, who + ', out of bounds', 'Out of bounds');
+      else {
+        const tk = tackles(c, false);
+        if (tk) { c.y += clamp(c.vy * 0.12 + R() * 0.5, 0, 1.4); endPlay(c, who, `Tackled by ${tk.pos}`); }
+      }
+      if (phase === 'over' && res.outcome === 'complete') res.yac = res.yards - Math.round(catchY);
     }
     if (rec) frames.push({
       t, o: off.map(a => [a.x, a.y]), d: def.map(d => [d.x, d.y]),
       ball: ball ? (() => { const f = clamp((t - ball.t0) / ball.T, 0, 1); return [ball.from.x + (land.x - ball.from.x) * f, ball.from.y + (land.y - ball.from.y) * f, Math.sin(f * Math.PI)]; })() : null,
-      hold: holder ? off.indexOf(holder) : kind === 'run' && t >= 0.45 ? off.indexOf(carrier) : phase === 'snap' || phase === 'over' && !holder ? off.indexOf(qb) : -1,
-      sep: rec ? elig.map(e => +sepOf(e).toFixed(1)) : null, phase
+      hold: holder ? off.indexOf(holder) : phase === 'air' ? -1 : off.indexOf(qb),
+      sep: rec ? elig.map(e => +sepOf(e).toFixed(1)) : null, phase,
+      down: def.map(d => d.down > t ? 1 : 0)
     });
     if (done >= 0 && t >= done + (opt.tail ?? 0.7)) break;
+  }
+  // a runner still going when time is up is down where he stands
+  if (!res.outcome || (phase !== 'over' && holder)) {
+    if (holder && (phase === 'yac' || phase === 'run')) {
+      const y = phase === 'yac';
+      endPlay(holder, y ? `Complete to ${holder.pos} for %Y yd` : `${holder.pos} run for %Y yd`, 'Tackled');
+      if (y) res.yac = res.yards - Math.round(catchY);
+    }
   }
   if (!res.outcome) { res.outcome = 'incomplete'; res.yards = 0; res.text = 'Play ran out of time'; }
   res.success = successOf(res.yards, sit);

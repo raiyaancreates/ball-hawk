@@ -376,9 +376,7 @@ function renderRep() {
     <p class="small ${r.success ? '' : 'mute'}">${r.success ? '✔ Successful play' : '✘ Not a successful play'} on ${esc(sitText())}${r.td ? ' · touchdown' : ''}</p>
     ${r.decision ? `<p class="small">RPO read: ${esc(r.decision)}</p>` : ''}
     ${r.kind === 'pass' && r.target ? `<p class="small mute">Read ${r.readNo || '–'} · thrown at ${r.throwT}s · ${r.sepAtThrow} yd of separation at the throw, ${r.sepAtCatch ?? '–'} yd at the catch point</p>` : ''}
-    ${r.kind === 'run' ? `<p class="small mute">${r.box} run defenders against ${r.blockers} blockers</p>` : ''}
-    <ul class="events">${r.events.map(e => `<li><i>${e.t.toFixed(2)}s</i>${esc(e.text)}</li>`).join('')}</ul>
-    <p class="note">One rep of a rule-based model, not a prediction. Use New rep for another roll, or Odds for 500.</p>`;
+    <ul class="events">${r.events.map(e => `<li><i>${e.t.toFixed(2)}s</i>${esc(e.text)}</li>`).join('')}</ul>`;
 }
 function drawLab() {
   if (!LV.W || !L.sim) return;
@@ -386,23 +384,28 @@ function drawLab() {
   drawField(LV, { first: s.dist < s.ytg ? s.dist : null, ytg: s.ytg });
   const c = LV.c;
   // zones the defense is playing
-  L.D.players.forEach(p => { if (p.as?.t === 'zone') drawZone(LV, zoneAt(p.as.z, (L.O.players.find(q => q.pos === 'C')?.x ?? MID) - MID), { fill: 0.06, stroke: 0.25 }); });
+  L.D.players.forEach(p => { if (p.as?.t === 'zone') drawZone(LV, zoneAt(p.as.z, (L.O.players.find(q => q.pos === 'C')?.x ?? MID) - MID), { fill: 0.03, stroke: 0.14 }); });
   // drawn routes, faint
   for (const p of L.O.players) if (p.route && !OL_POS.has(p.pos)) drawRoute(LV, p, p.route, { alpha: 0.22 });
-  if ($('lTrail').checked) {
-    const trail = (k, side) => { c.beginPath(); for (let j = 0; j <= i; j += 2) { const q = F[j][side][k]; j ? c.lineTo(LV.X(q[0]), LV.Y(q[1])) : c.moveTo(LV.X(q[0]), LV.Y(q[1])); } c.stroke(); };
-    c.lineWidth = 2.5; c.strokeStyle = 'rgba(76,184,255,.85)'; for (const k of r.elig) trail(k, 'o');
-    c.lineWidth = 1.5; c.strokeStyle = 'rgba(255,107,107,.55)'; for (let k = 0; k < f.d.length; k++) if (L.D.players[k].as?.t !== 'rush') trail(k, 'd');
+  // the ball carrier's path only
+  const bc = f.hold >= 0 ? f.hold : -1;
+  if (bc >= 0) {
+    let j0 = 0; while (j0 < i && F[j0].hold !== bc) j0++;
+    c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath();
+    for (let j = j0; j <= i; j += 2) { const q = F[j].o[bc]; j > j0 ? c.lineTo(LV.X(q[0]), LV.Y(q[1])) : c.moveTo(LV.X(q[0]), LV.Y(q[1])); }
+    c.stroke();
   }
-  f.d.forEach(([x, y], k) => drawPlayer(LV, x, y, L.D.players[k].pos, 'D'));
+  const tackled = r.tackler != null && f.t >= r.tackleT;
+  f.d.forEach(([x, y], k) => drawPlayer(LV, x, y, L.D.players[k].pos, 'D', { alpha: f.down?.[k] ? 0.4 : 1, ring: tackled && k === r.tackler ? '#ffd54a' : null }));
   f.o.forEach(([x, y], k) => {
     let ring = null;
-    if ($('lSep').checked && f.sep && f.phase === 'snap') { const e = r.elig.indexOf(k); if (e >= 0) { const sp = f.sep[e]; ring = sp >= 2.5 ? '#3ecf8e' : sp >= 1.2 ? '#f5b84a' : '#ff6b6b'; } }
+    if (f.sep && f.phase === 'snap') { const e = r.elig.indexOf(k); if (e >= 0) { const sp = f.sep[e]; ring = sp >= 2.5 ? '#3ecf8e' : sp >= 1.2 ? '#f5b84a' : '#ff6b6b'; } }
     drawPlayer(LV, x, y, L.O.players[k].pos, 'O', { ring, ball: f.hold === k && !f.ball });
   });
-  if ($('lSep').checked && f.sep && f.phase === 'snap') {
-    c.font = '700 11px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom';
-    r.elig.forEach((k, e) => { const [x, y] = f.o[k], sp = f.sep[e]; c.fillStyle = sp >= 2.5 ? '#3ecf8e' : sp >= 1.2 ? '#f5b84a' : '#ff6b6b'; c.fillText(sp.toFixed(1), LV.X(x), LV.Y(y) - Math.max(7, LV.k * 0.85) - 5); });
+  if (tackled) {
+    const [x, y] = f.o[bc >= 0 ? bc : 0];
+    c.font = '800 12px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillStyle = '#ffd54a';
+    c.fillText('TACKLE', LV.X(x), LV.Y(y) - Math.max(7, LV.k * 0.85) - 6);
   }
   if (f.ball) {
     const [x, y, h] = f.ball, sz = Math.max(5, LV.k * 0.45) * (1 + h * 0.6);
@@ -435,7 +438,6 @@ $('lRestart').addEventListener('click', () => { L.t = 0; L.playing = true; last 
 $('lNew').addEventListener('click', () => { L.seed++; runRep(); });
 $('lScr').addEventListener('input', e => { if (!L.sim) return; L.playing = false; L.t = +e.target.value / 1000 * L.sim.frames.length * 0.05; drawLab(); });
 $('lSpd').addEventListener('change', e => { L.speed = +e.target.value; });
-$('lSep').addEventListener('change', drawLab); $('lTrail').addEventListener('change', drawLab);
 
 function oddsHtml(o, O) {
   const tiles = [['Success rate', pct(o.succ / o.n)], ['Yards / play', o.avg.toFixed(1)]];
@@ -444,11 +446,9 @@ function oddsHtml(o, O) {
   if (o.att) tiles.push(['Sack', pct(o.sack / o.n)], ['Interception', pct(o.int / o.n)]);
   if (o.td) tiles.push(['Touchdown', pct(o.td / o.n)]);
   if (O.kind === 'rpo') tiles.push(['Handed off', pct(o.decisions.run / o.n)]);
-  const tg = Object.entries(o.targets).sort((a, b) => b[1] - a[1]), tmax = tg[0]?.[1] || 1, tt = tg.reduce((s, x) => s + x[1], 0);
   return `<div class="tiles">${tiles.map(([k, v]) => `<div class="tile"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
     <canvas class="hist" id="hist" aria-label="Yards gained distribution"></canvas>
-    ${tg.length ? `<div class="bars"><span class="lab">Where the ball went</span>${tg.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><i style="width:${v / tmax * 100}%"></i><em>${pct(v / tt)}</em></div>`).join('')}</div>` : ''}
-    <p class="note">${o.n} simulated reps on ${esc(sitText())}. A rule-based model: compare plays with it, don't bet on it.</p>`;
+`;
 }
 function drawHist(yards) {
   const cv = $('hist'); if (!cv) return;
@@ -472,23 +472,6 @@ $('oddsB').addEventListener('click', () => {
   setTimeout(() => { const o = odds(L.O, L.D, 500, sitObj()); $('oddsBox').innerHTML = oddsHtml(o, L.O); requestAnimationFrame(() => drawHist(o.yards)); }, 20);
 });
 const heat = (v, good) => { const g = good ? v : 1 - v, h = Math.round(clamp(g, 0, 1) * 120); return `background:hsl(${h} 55% 22%);color:hsl(${h} 70% 78%)`; };
-$('mxB').addEventListener('click', async () => {
-  if (!L.O || !L.D) return;
-  const offenseSide = true, base = L.O;
-  const pool = [...book().plays.filter(p => p.side === 'D').map(p => ['b:' + p.id, p]), ...LIBRARY.filter(p => p.side === 'D' && !book().plays.some(q => q.from === p.id)).map(p => ['l:' + p.id, p])];
-  const rows = [];
-  for (const [k, d] of pool) {
-    $('mxBox').innerHTML = `<p class="mute">Simulating ${esc(base.name)} vs ${esc(d.name)} (${rows.length + 1} of ${pool.length})…</p>`;
-    await new Promise(r => setTimeout(r, 0));
-    const o = odds(base, d, 200, sitObj(), 11);
-    rows.push({ k, name: d.name, mine: k.startsWith('b:'), s: o.succ / o.n, y: o.avg, risk: (o.sack + o.int) / o.n });
-  }
-  rows.sort((a, b) => b.s - a.s);
-  $('mxBox').innerHTML = `<p class="small"><b>${esc(base.name)}</b> against every defensive call, best matchup first. Click a row to watch it.</p>
-    <table><thead><tr><th>Defense</th><th class="n">Success</th><th class="n">Yds</th><th class="n">Sack+INT</th></tr></thead><tbody>
-    ${rows.map(r => `<tr data-k="${esc(r.k)}" style="cursor:pointer"><td>${esc(r.name)}${r.mine ? ' <span class="mute small">(yours)</span>' : ''}</td><td class="n"><span class="heat" style="${heat(r.s, offenseSide)}">${pct(r.s)}</span></td><td class="n">${r.y.toFixed(1)}</td><td class="n">${pct(r.risk)}</td></tr>`).join('')}</tbody></table>`;
-});
-$('mxBox').addEventListener('click', e => { const tr = e.target.closest('tr[data-k]'); if (!tr) return; L.d = tr.dataset.k; $('labD').value = L.d; L.seed = 1; runRep(); clearOdds(); });
 
 // ===================== game-plan card =====================
 // Compare 2 to 4 calls against the play (or defense) on the field, on what coaches ask about.
@@ -555,7 +538,9 @@ function renderGp() {
     ['Top 10% of reps gain (yd)', c => c.o.p90, true, v => String(v)]
   ];
   const head = cols.map(c => `<th class="n">${esc(c.p.name)}</th>`).join('');
-  const rows = M.map(([lab, f, offGood, fmt]) => {
+  // pass-only rows mean nothing when no call in the comparison throws the ball
+  const throws = cols.some(c => c.o.att);
+  const rows = M.filter(([lab]) => throws || !['Pressure', 'Sack', 'Interception'].includes(lab)).map(([lab, f, offGood, fmt]) => {
     const v = cols.map(f), wantHigh = def ? !offGood : offGood;
     const best = wantHigh ? Math.max(...v) : Math.min(...v), spread = Math.max(...v) - Math.min(...v);
     return `<tr><td>${lab}</td>${v.map(x => `<td class="n"><span class="heat ${spread > 0.0001 && x === best ? 'win' : ''}" style="${heat(spread ? (x - Math.min(...v)) / spread : 0.5, wantHigh)}">${fmt(x)}</span></td>`).join('')}</tr>`;
@@ -819,18 +804,8 @@ if (EMBED) { L.o = 'l:' + DEMOS[0][0]; L.d = 'l:' + DEMOS[0][1]; show('lab'); }
 else show(location.hash === '#lab' ? 'lab' : location.hash === '#library' ? 'lib' : 'book');
 requestAnimationFrame(loop);
 
-// catch odds fitted to NFL play-by-play (tools/train); the Lab can switch back to the hand-tuned rule
-let MODEL = null;
-const MODEL_KEY = 'gridironlab.catchModel';
-function applyModel() {
-  const on = MODEL && $('lModel').value === 'data';
-  setCompletionModel(on ? MODEL : null);
-  try { localStorage.setItem(MODEL_KEY, $('lModel').value); } catch (e) {}
-}
+// catch odds fitted to NFL play-by-play (tools/train); the hand-tuned rule is the fallback
 fetch('data/model/completion.json').then(r => r.ok ? r.json() : null).then(m => {
-  if (!m) throw 0;
-  MODEL = m;
-  try { if (localStorage.getItem(MODEL_KEY) === 'hand') $('lModel').value = 'hand'; } catch (e) {}
-  applyModel(); if (L.O && L.D) runRep();
-}).catch(() => { $('lModel').value = 'hand'; $('lModel').disabled = true; $('lModel').title = 'The trained model could not be loaded'; });
-$('lModel').addEventListener('change', () => { applyModel(); runRep(); clearOdds(); });
+  if (!m) return;
+  setCompletionModel(m); if (L.O && L.D) runRep();
+}).catch(() => {});

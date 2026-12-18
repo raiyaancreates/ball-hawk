@@ -16,10 +16,9 @@ Build American football playbooks, borrow from famous college schemes, scout rea
 
 ## Lab
 
-Pick an offensive play and a defensive call and watch them run against each other: live separation on every receiver, the QB's progression, pressure, the throw, the catch point and yards after the catch. Then:
+Pick an offensive play and a defensive call and watch them run against each other: separation rings on every receiver, the QB's progression, pressure, the throw, the catch, and the run after it until someone makes the tackle. Then:
 
-- **Run 500 reps:** success rate, yards per play, completion, explosive, sack and interception rates, a yards histogram and where the ball went.
-- **Matchup table:** the play against every defensive call, best matchup first.
+- **Run 500 reps:** success rate, yards per play, completion, explosive, sack and interception rates and a yards histogram.
 - **Game-plan card:** compare 2 to 4 defensive calls against one play (or 2 to 4 plays against one call), 500 reps each, on what coaches ask about: success rate, explosive plays (20+ yards), pressure, sacks, interceptions, busts (a 10+ yard catch with nobody within 4 yards, or a 15+ yard run), yards per play and the top 10% of outcomes. Each call lists its worst reps; click one to watch that exact rep, paused just before the throw.
 
 ## Game situation
@@ -41,35 +40,35 @@ The catch odds are trained on real data, not hand-tuned. `tools/train/completion
 | Model | Brier | Log loss | AUC | Calibration error (ECE) |
 |---|---|---|---|---|
 | League average (no features) | 0.2296 | 0.6518 | 0.500 | 0.0065 |
-| Hand-tuned simulator rules | 0.2497 | 0.7071 | 0.547 | 0.1911 |
-| Data-calibrated simulator | 0.2198 | 0.6423 | 0.648 | 0.0838 |
+| Hand-tuned simulator rules | 0.2338 | 0.6664 | 0.543 | 0.1164 |
+| Data-calibrated simulator | 0.2120 | 0.6292 | 0.673 | 0.0691 |
 | Logistic regression (depth spline, side, hit) | 0.2048 | 0.5980 | 0.688 | 0.0243 |
 | LightGBM, simulator features (shipped) | 0.2036 | 0.5952 | 0.691 | 0.0158 |
 | LightGBM, all pre-throw features | 0.1994 | 0.5856 | 0.710 | 0.0111 |
 
 ![Calibration on the held-out season](data/model/calibration.svg)
 
-The simulator rows score each simulator's completion rate by depth and pressure as a prediction. The hand-tuned rules were worse than guessing the league average. They completed 15 to 29 yard throws about 70% of the time, where the NFL completes about 40%. They also made short throws too hard.
+The simulator rows score each simulator's completion rate by depth and pressure as a prediction. The hand-tuned rules were worse than guessing the league average. They completed 20+ yard throws about 74% of the time, where the NFL completes about 31 to 37%. They also made short throws too hard.
 
 **How the simulator uses it.** At the catch point, the model's probability for that depth, side and pressure becomes the baseline. The rep's own separation (+0.6 log-odds per yard) and throw accuracy (-1.0 per yard off target) move it up or down. `tools/train/fit-sim.mjs` then fits one offset per depth band and pressure, so that across every library matchup the simulator completes passes at the rates the model predicts:
 
 | Depth (air yards) | Pressured | Simulated throws | Model | Data-fitted sim | Hand-tuned sim |
 |---|---|---|---|---|---|
-| behind LOS | no | 276 | 78% | 78% | 97% |
-| 0-4 | no | 1904 | 76% | 76% | 65% |
-| 0-4 | yes | 244 | 64% | 62% | 51% |
-| 5-9 | no | 1348 | 69% | 69% | 59% |
-| 5-9 | yes | 196 | 56% | 57% | 49% |
-| 10-14 | no | 1304 | 64% | 64% | 48% |
-| 10-14 | yes | 328 | 54% | 51% | 49% |
-| 15-19 | no | 480 | 53% | 53% | 78% |
-| 15-19 | yes | 44 | 47% | 36% | 36% |
-| 20-29 | no | 1668 | 38% | 38% | 68% |
-| 20-29 | yes | 292 | 29% | 28% | 59% |
-| 30+ | no | 1228 | 32% | 31% | 48% |
-| 30+ | yes | 604 | 25% | 26% | 26% |
+| behind LOS | no | 276 | 78% | 80% | 86% |
+| 0-4 | no | 3172 | 76% | 76% | 66% |
+| 0-4 | yes | 412 | 65% | 65% | 96% |
+| 5-9 | no | 1640 | 70% | 72% | 79% |
+| 5-9 | yes | 240 | 58% | 60% | 77% |
+| 10-14 | no | 552 | 63% | 57% | 49% |
+| 10-14 | yes | 112 | 53% | 50% | 32% |
+| 15-19 | no | 248 | 57% | 56% | 64% |
+| 15-19 | yes | 32 | 50% | 50% | 38% |
+| 20-29 | no | 1548 | 37% | 38% | 74% |
+| 20-29 | yes | 80 | 29% | 30% | 80% |
+| 30+ | no | 1872 | 31% | 31% | 74% |
+| 30+ | yes | 500 | 25% | 24% | 74% |
 
-Across all library matchups, completion went from 56.7% (hand-tuned) to 52.9% (data-fitted). The Lab's "Catch odds" menu switches between the two, so any matchup can be compared both ways.
+Across all library matchups, completion went from 71.5% (hand-tuned) to 56.6% (data-fitted).
 
 **Limits, stated plainly.**
 - The data is NFL, and the site is about college. CollegeFootballData has no air yards, so it can't train this model.
@@ -89,12 +88,16 @@ python tools/train/completion.py <folder> hand.csv data/model fitted.csv
 
 ## How the simulation works
 
-Apart from the catch odds above, it is a rule-based model:
+Apart from the catch odds above, it is a rule-based model that steps every player 20 times a second:
 
-- Players run their routes at position speeds, lose speed at sharp cuts and can be picked by traffic.
-- Zone defenders drop to landmarks and squeeze the nearest threat; man defenders trail their receiver a reaction time behind; rushers beat blocks after a random time, and unblocked rushers force hot throws.
-- The QB reads his progression in order, throws when the projected window at the catch point is open enough, leads the receiver along his route, and misses by more under pressure and on longer throws.
-- Catches use the trained model, adjusted by separation and accuracy; breakups and interceptions depend on how close the nearest defender is at the catch point; runs depend on blockers against run defenders in the box, with chances of a loss or a breakaway.
+- **Movement.** Every player has a top speed and an acceleration limit by position, so nobody changes direction instantly. Receivers slow into sharp breaks and can be picked by traffic. Bodies can't overlap.
+- **Blocking.** Blockers engage defenders, and an engaged defender can only push slowly toward the ball until he sheds the block. In pass protection each lineman takes a rusher and holds him for a random time. On runs each lineman takes the defender in his playside gap; anyone left over climbs to a linebacker. Now and then a defender wins at once and penetrates.
+- **Reading the play.** Defenders don't know it's a run at the snap. Linemen react in about 0.35 s, linebackers in 0.3 s, defensive backs in 0.6 s; until then they play their pass responsibility.
+- **Coverage.** Zone defenders drop to landmarks; deep defenders keep a cushion over the deepest threat and split two vertical routes; underneath defenders carry a seam route to their depth. Man defenders mirror their receiver's movement a reaction time late.
+- **The throw.** The QB reads his progression in order, throws when the projected window at the catch point is open enough, leads the receiver, and misses by more under pressure and on longer throws. Catches use the trained model; breakups and interceptions depend on how close the nearest defender is at the catch point.
+- **Pursuit and tackling.** After the catch or handoff, free defenders take an angle to where the carrier will be, not where he is. The carrier follows his blocking, then cuts away from free defenders. A defender in reach tries a tackle: about 85% are made, fewer from behind, more with a second tackler. A miss leaves the defender on the ground for a moment and slows the carrier. Plays end on a tackle, out of bounds or a touchdown.
+
+Across every library matchup on 1st and 10 it averages about 55% completions, 9 air yards and 10 yards after the catch per completion, 7% sacks, 1.5% interceptions, and 3.6 yards a carry.
 
 Use it to compare plays and calls with each other. Known gaps: coverages play zone landmarks rather than true pattern-matching (so match quarters is softer against smash than it should be), and only the catch odds are fitted to real data.
 
