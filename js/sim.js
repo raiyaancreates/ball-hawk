@@ -136,7 +136,10 @@ export function simulate(O, D0, opt = {}) {
     if (p.route?.pts?.length) {
       a.path = mkPath([[p.x, p.y], ...p.route.pts]);
       a.end = p.route.end;
-      a.brk = Math.min(14, a.path.len * 0.6); // how far down the route before the QB looks at him
+      // how far down the route before the QB looks at him: just past its last break, or partway up a straight route
+      { const P = [[p.x, p.y], ...p.route.pts]; let lb = 0; for (let i = 1; i < P.length - 1; i++) lb += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+        a.brk = P.length > 2 ? Math.max(2.5, Math.min(lb - 2.5, a.path.len * 0.8)) /* throws with anticipation, ahead of the break */ : Math.min(10, a.path.len * 0.5);
+        a.brkEnd = P.length > 2 ? Math.min(lb + 3, a.path.len) : a.brk + 4; } // he stays on the read until the receiver is out of the break
       // keep running past the end of an arrow route, in the direction of its last leg (not when it comes back toward the line)
       if (a.end === 'arrow') {
         const n = a.path.pts.length, A = a.path.pts[n - 2], Bp = a.path.pts[n - 1], dx = Bp[0] - A[0], dy = Bp[1] - A[1], l = Math.hypot(dx, dy) || 1;
@@ -201,7 +204,8 @@ export function simulate(O, D0, opt = {}) {
     for (const [, b, r] of pairs) {
       if (b.on || !free.has(r)) continue;
       free.delete(r); r.blocker = b; b.on = r;
-      r.win = (r.pos === 'E' || r.pos === 'O' ? 2.9 : r.pos === 'T' || r.pos === 'N' ? 3.3 : 3.1) + gauss(R) * 0.8 * V;
+      // now and then a rusher wins right off the snap; otherwise the block holds about three seconds
+      r.win = R() < 0.06 * V ? 0.7 + R() * 0.7 : Math.max(1.6, (r.pos === 'E' || r.pos === 'O' ? 2.9 : r.pos === 'T' || r.pos === 'N' ? 3.3 : 3.1) + gauss(R) * 0.8 * V);
     }
     res.rushers = rushers.length; res.protectors = blockers.length; res.free = free.size;
     hot = free.size > 0;
@@ -240,10 +244,12 @@ export function simulate(O, D0, opt = {}) {
     }
     let w = 1e9;
     for (const d of cover) {
-      // a defender moving away from the spot has to stop and turn before he can close on it
-      const k = Math.hypot(ax - d.x, ay - d.y) || 1, away = -((d.vx || 0) * (ax - d.x) + (d.vy || 0) * (ay - d.y)) / k;
-      const tStop = Math.max(0, away) / (d.acc || 9), drift = Math.max(0, away) ** 2 / (2 * (d.acc || 9));
-      w = Math.min(w, k + drift - d.speed * 0.95 * Math.max(0, T - 0.32 - tStop));
+      // how far he can close by the time the ball gets there: he reacts, then accelerates from his current speed toward the spot
+      const k = Math.hypot(ax - d.x, ay - d.y) || 1, c0 = ((d.vx || 0) * (ax - d.x) + (d.vy || 0) * (ay - d.y)) / k;
+      const a = d.acc || 9, vm = d.speed * 0.95, tau = Math.max(0, T - 0.32), tr = Math.max(0, (vm - c0) / a);
+      const reach = c0 * Math.min(T, 0.32) + (tau < tr ? c0 * tau + 0.5 * a * tau * tau : (c0 + vm) / 2 * tr + vm * (tau - tr));
+      const full = d.speed * 0.95 * tau; // the cautious read: he's at full speed the moment he reacts
+      w = Math.min(w, k - Math.max(reach, full));
     }
     return { ax, ay, T, w };
   };
@@ -452,11 +458,22 @@ export function simulate(O, D0, opt = {}) {
       let near = 1e9;
       for (const r of rushers) if (!r.eng) near = Math.min(near, dist(r, qb));
       if (near < 3 && !pressured) { pressured = true; ev(t, 'Pressure'); }
-      const sacker = near < 1.0 ? tackles(qb, true) : null;
+      // a rusher in his face: most QBs get rid of it (a dump-off to anyone with space, or out of bounds)
+      if (near < 2 && !qb.escaped && t >= t0 - 0.3) {
+        qb.escaped = true;
+        if (R() < 0.3) {
+          let bw = 0.3, pk = null, am = null;
+          for (const e of elig) { const A = aimFor(e); if (A.w > bw) { bw = A.w; pk = e; am = A; } }
+          if (pk) qb.dump = [pk, am];
+          else { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = 'Thrown away under pressure'; ev(t, 'Thrown away under pressure'); done = t; }
+        }
+      }
+      const sacker = near < 1.0 && phase === 'snap' ? tackles(qb, true) : null;
       if (sacker) { ev(t, `Sacked by ${sacker.pos}`); phase = 'over'; done = t; res.outcome = 'sack'; res.yards = Math.round(qb.y); res.text = `Sacked by the ${sacker.pos} for ${-res.yards} yd`; }
-      else if (t >= t0) {
+      else if (t >= t0 && phase === 'snap') {
         const need = pressured ? 0.6 : 1.1;
         let pick = null, aim = null;
+        if (qb.dump) { [pick, aim] = qb.dump; qb.dump = null; ev(t, 'Dumps it off'); }
         if (hot && t < t0 + 0.2) {
           // a free rusher: throw hot to whoever will be open soonest
           let bw = 0.4;
@@ -466,9 +483,11 @@ export function simulate(O, D0, opt = {}) {
         if (!pick && readIdx < reads.length) {
           const r = reads[readIdx];
           if (r.s >= (r.brk || 0)) { const A = aimFor(r); if (A.w >= need) { pick = r; aim = A; } }
+          // pressure in his face: off the progression, to anyone open, the back's checkdown included
+          if (!pick && pressured && (qb.feel ??= R() < 0.3)) { let bw = need; for (const e of elig) { const A = aimFor(e); if (A.w > bw) { bw = A.w; pick = e; aim = A; } } }
           if (r.s >= (r.brk || 0) && r.readAt == null) r.readAt = t;
-          if (!pick && r.readAt != null && t >= Math.max(t0 + 0.45 * (readIdx + 1), r.readAt + 0.4)) readIdx++;
-          else if (!pick && r.readAt == null && t > 3.4) readIdx++;
+          if (!pick && r.readAt != null && t >= Math.max(t0 + 0.45 * (readIdx + 1), r.readAt + 0.4) && (r.s >= (r.brkEnd || 0) || t >= r.readAt + 1.0)) readIdx++;
+          else if (!pick && r.readAt == null && t > Math.min(3.4, t0 + 0.45 * (readIdx + 1) + 0.9)) readIdx++; // not there in time: next read
         } else if (!pick) {
           let bw = pressured ? 0.2 : 0.7;
           for (const e of elig) { const A = aimFor(e); if (A.w > bw) { bw = A.w; pick = e; aim = A; } }
@@ -498,7 +517,7 @@ export function simulate(O, D0, opt = {}) {
       res.outside = outside; res.pressuredAtThrow = pressured;
       const pCatch = CM ? modelCatch(land.y, outside, pressured, dd, dr) : 0.93 * sig((dd - 0.75) * 2.6) * (1 - 0.2 * dr / 1.3);
       if (dr > (CM ? 2 : 1.3)) { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Incomplete to ${target.pos}: off target`; ev(t, 'Incomplete'); done = t; }
-      else if (dd < dr + 1.0 && R() < (dd < 1.6 ? 0.32 * (1.6 - dd) / 1.6 + (pressured ? 0.03 : 0) : 0.004)) { phase = 'over'; res.outcome = 'int'; res.yards = 0; res.text = `Intercepted by ${dfd.pos}`; ev(t, 'Interception'); done = t; }
+      else if (dd < dr + 1.0 && R() < (dd < 1.6 ? Math.min(0.6, 1.3 * (1.6 - dd) / 1.6) + (pressured ? 0.03 : 0) : 0.008)) { phase = 'over'; res.outcome = 'int'; res.yards = 0; res.text = `Intercepted by ${dfd.pos}`; ev(t, 'Interception'); done = t; }
       else if (R() < pCatch) {
         res.catchT = t; phase = 'yac'; holder = target; catchY = land.y; holder.x = land.x; holder.y = land.y; holder.free = true;
         // securing the ball costs speed: more on a reach, a deep ball or with a defender on him
