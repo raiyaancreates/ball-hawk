@@ -16,8 +16,18 @@ function observe(cv, view, draw) { new ResizeObserver(() => { if (!cv.offsetPare
 // ===================== playbooks =====================
 let books = [], bookId = null;
 function mkBook(name, temps) { return { id: uid('b'), name, plays: temps.flatMap(t => TEMPLATES[t].plays()) }; }
+// a player can't line up past the line of scrimmage: offense at -1 or deeper, defense at 1 or deeper
+function onSide(p) {
+  for (const q of p.players || []) {
+    const y = p.side === 'O' ? Math.min(q.y, -1) : Math.max(q.y, 1), dy = y - q.y;
+    if (!dy) continue;
+    q.y = y;
+    if (q.route?.pts) q.route.pts = q.route.pts.map(([x, ry]) => [x, +(ry + dy).toFixed(1)]);
+  }
+  return p;
+}
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s?.books?.length) { books = s.books; bookId = s.bookId; } } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(STORE)); if (s?.books?.length) { books = s.books; bookId = s.bookId; books.forEach(b => b.plays.forEach(onSide)); } } catch (e) {}
   if (!books.length) { const b = mkBook('My playbook', ['Air Raid', '4-2-5 defense']); books = [b]; bookId = b.id; }
 }
 function save() { if (EMBED) return; try { localStorage.setItem(STORE, JSON.stringify({ books, bookId })); } catch (e) { flash('bookMsg', 'Could not save in this browser: ' + e.message); } }
@@ -98,7 +108,7 @@ $('bookFile').addEventListener('change', async e => {
     const j = JSON.parse(await f.text());
     if (j.format !== 'gridiron-lab-playbook' || !Array.isArray(j.plays)) throw new Error('this is not a Gridiron Lab playbook file');
     const ok = j.plays.filter(p => (p.side === 'O' || p.side === 'D') && Array.isArray(p.players) && p.players.every(q => Number.isFinite(q.x) && Number.isFinite(q.y)));
-    const b = { id: uid('b'), name: String(j.name || 'Imported playbook'), plays: ok.map(p => ({ ...p, id: uid(p.side === 'O' ? 'o' : 'd') })) };
+    const b = { id: uid('b'), name: String(j.name || 'Imported playbook'), plays: ok.map(p => onSide({ ...p, id: uid(p.side === 'O' ? 'o' : 'd') })) };
     books.push(b); bookId = b.id; save(); selectPlay(b.plays[0]?.id || null);
     flash('bookMsg', `Imported "${b.name}" with ${b.plays.length} plays.`, true);
   } catch (err) { flash('bookMsg', 'Could not import: ' + err.message); }
@@ -179,7 +189,9 @@ cvEd.addEventListener('pointermove', e => {
   if (E.draft) { E.hover = [snap(fx), snap(fy)]; drawEd(); return; }
   if (!E.drag) return;
   const q = cur().players.find(o => o.id === E.drag.id);
-  const nx = clamp(snap(fx), 0.5, FW - 0.5), ny = clamp(snap(fy), -14, 24), dx = nx - q.x, dy = ny - q.y;
+  // offense stays behind the line of scrimmage (on the line at most), defense stays on its own side
+  const [ylo, yhi] = cur().side === 'O' ? [-14, -1] : [1, 24];
+  const nx = clamp(snap(fx), 0.5, FW - 0.5), ny = clamp(snap(fy), ylo, yhi), dx = nx - q.x, dy = ny - q.y;
   if (!dx && !dy) return;
   q.x = nx; q.y = ny; E.drag.moved = true;
   if (q.route) q.route.pts = q.route.pts.map(([x, y]) => [+(x + dx).toFixed(1), +(y + dy).toFixed(1)]);
@@ -378,9 +390,23 @@ function renderRep() {
     ${r.kind === 'pass' && r.target ? `<p class="small mute">Read ${r.readNo || '–'} · thrown at ${r.throwT}s · ${r.sepAtThrow} yd of separation at the throw, ${r.sepAtCatch ?? '–'} yd at the catch point</p>` : ''}
     <ul class="events">${r.events.map(e => `<li><i>${e.t.toFixed(2)}s</i>${esc(e.text)}</li>`).join('')}</ul>`;
 }
+let land = null;
 function drawLab() {
   if (!LV.W || !L.sim) return;
+  land = null;
+  { const F = L.sim.frames, i = clamp(Math.floor(L.t / 0.05), 0, F.length - 1);
+    if (F[i].ball) { let j = i; while (j + 1 < F.length && F[j + 1].ball) j++; land = F[j].ball; } }
   const r = L.sim, s = sitObj(), F = r.frames, i = clamp(Math.floor(L.t / 0.05), 0, F.length - 1), f = F[i];
+  // camera: keep the ball, where it's headed and the ball carrier in view, looking about a second ahead
+  let lo = -11, hi = 24;
+  for (let j = i; j < Math.min(F.length, i + 22); j++) {
+    const g = F[j], q = g.ball ? g.ball : g.hold >= 0 ? g.o[g.hold] : null;
+    if (q) { hi = Math.max(hi, q[1] + 9); lo = Math.min(lo, q[1] - 5); }
+  }
+  if (land) hi = Math.max(hi, land[1] + 9);
+  if (hi - lo > 44) lo = hi - 44; // past that, zoom stops and the view pans with the play
+  LV.yMin = lo; LV.yMax = Math.min(hi, s.ytg + 11); if (LV.yMax - LV.yMin < 35) LV.yMin = LV.yMax - 35;
+  LV.fit();
   drawField(LV, { first: s.dist < s.ytg ? s.dist : null, ytg: s.ytg });
   const c = LV.c;
   // zones the defense is playing
@@ -406,6 +432,12 @@ function drawLab() {
     const [x, y] = f.o[bc >= 0 ? bc : 0];
     c.font = '800 12px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillStyle = '#ffd54a';
     c.fillText('TACKLE', LV.X(x), LV.Y(y) - Math.max(7, LV.k * 0.85) - 6);
+  }
+  if (land) { // where the ball will come down
+    c.strokeStyle = '#ffd54a'; c.lineWidth = 2; c.setLineDash([4, 4]);
+    const lx = LV.X(land[0]), ly = LV.Y(land[1]), rr = Math.max(8, LV.k * 1.1);
+    c.beginPath(); c.arc(lx, ly, rr, 0, 7); c.stroke(); c.setLineDash([]);
+    c.beginPath(); c.moveTo(lx - rr * 0.5, ly); c.lineTo(lx + rr * 0.5, ly); c.moveTo(lx, ly - rr * 0.5); c.lineTo(lx, ly + rr * 0.5); c.stroke();
   }
   if (f.ball) {
     const [x, y, h] = f.ball, sz = Math.max(5, LV.k * 0.45) * (1 + h * 0.6);
@@ -809,3 +841,67 @@ fetch('data/model/completion.json').then(r => r.ok ? r.json() : null).then(m => 
   if (!m) return;
   setCompletionModel(m); if (L.O && L.D) runRep();
 }).catch(() => {});
+
+// ===================== first-visit tour =====================
+// A short walkthrough: each step opens a section and outlines the part it talks about.
+const TOUR_KEY = 'gridironlab.toured';
+const TOUR = [
+  { title: 'Welcome to Gridiron Lab', body: 'Design football plays, borrow famous college schemes, and test them in a simulator before game day. This tour takes about a minute.' },
+  { tab: 'book', sel: '#ed', title: 'Draw your plays', body: 'Pick a play on the left. Drag players to set the formation (offense stays behind the blue line of scrimmage, defense in front of it). Select a player to give him a route from the route tree, or switch to Draw route and click out your own.' },
+  { tab: 'book', sel: '#insp', title: 'Set up the play', body: 'Name it, mark it as a pass, run or RPO, and put the quarterback\u2019s reads in order. When it\u2019s ready, Simulate in Lab tests it against a defense.' },
+  { tab: 'lib', sel: '#cards', title: 'Borrow from the greats', body: 'The Scheme library holds well-known college concepts and coverages. Open one to see how it works, then add it to your playbook or send it straight to the Lab.' },
+  { tab: 'lab', sel: '#labCv', title: 'Watch it play out', body: 'Pick an offense and a defense and watch one snap: blockers engage, the quarterback works his reads, the dashed yellow ring shows where the ball will land, and the play ends on a tackle. New rep replays it with different reactions; Run 500 reps gives the odds.' },
+  { tab: 'lab', sel: '.gp', title: 'Make a game plan', body: 'The game-plan card runs 2 to 4 calls side by side, 500 reps each: success rate, big plays, pressure, sacks and interceptions. Click any of the worst reps to watch exactly how it went wrong.' },
+  { tab: 'sit', sel: '#tab-sit', title: 'Plan for the moment', body: 'Set the down, distance, field position and what you expect the other side to call. Rank calls finds which plays in your playbook work best right then.' },
+  { tab: 'scout', sel: '#tab-scout .box', title: 'Scout an opponent', body: 'Load a real college team\u2019s tendencies from play-by-play data: how often they run or pass by down and distance, and how well it works. Use it to set up the Game situation.' },
+  { title: 'You\u2019re set', body: 'Start with the Lab if you just want to see it go. You can reopen this tour any time from ? Guide at the top.' }
+];
+let tourI = -1;
+function tourPlace() {
+  if (tourI < 0) return;
+  const st = TOUR[tourI], dim = $('tourDim'), card = $('tourCard');
+  const el = st.sel && document.querySelector(st.sel);
+  const r = el && el.getClientRects().length ? el.getBoundingClientRect() : null;
+  if (r) {
+    const pad = 6, top = Math.max(4, r.top - pad), bot = Math.min(innerHeight - 4, r.bottom + pad);
+    Object.assign(dim.style, { left: r.left - pad + 'px', top: top + 'px', width: r.width + pad * 2 + 'px', height: Math.max(0, bot - top) + 'px' });
+    dim.classList.remove('none');
+  } else { dim.removeAttribute('style'); dim.classList.add('none'); }
+  // put the card where it covers least of the outlined part
+  const cw = card.offsetWidth, ch = card.offsetHeight, m = 12;
+  let left = (innerWidth - cw) / 2, top = (innerHeight - ch) / 2;
+  if (r) {
+    if (innerWidth - r.right > cw + 2 * m) { left = r.right + m; top = clamp(r.top, m, innerHeight - ch - m); }
+    else if (r.left > cw + 2 * m) { left = r.left - cw - m; top = clamp(r.top, m, innerHeight - ch - m); }
+    else { left = clamp(r.left + r.width / 2 - cw / 2, m, innerWidth - cw - m); top = innerHeight - r.bottom > ch + 2 * m ? r.bottom + m : innerHeight - ch - m; }
+  }
+  card.style.left = left + 'px'; card.style.top = top + 'px';
+}
+function tourGo(i) {
+  if (i < 0 || i >= TOUR.length) { tourEnd(); return; }
+  tourI = i; const st = TOUR[i];
+  if (st.tab) show(st.tab);
+  $('tourN').textContent = `${i + 1} of ${TOUR.length}`;
+  $('tourT').textContent = st.title; $('tourP').textContent = st.body;
+  $('tourBack').hidden = i === 0; $('tourSkip').hidden = i === TOUR.length - 1;
+  $('tourNext').textContent = i === 0 ? 'Show me' : i === TOUR.length - 1 ? 'Done' : 'Next';
+  $('tourDim').hidden = false; $('tourCard').hidden = false;
+  const el = st.sel && document.querySelector(st.sel);
+  if (el) el.scrollIntoView({ block: 'nearest' });
+  requestAnimationFrame(tourPlace);
+  $('tourNext').focus();
+}
+function tourEnd() {
+  tourI = -1; $('tourDim').hidden = true; $('tourCard').hidden = true;
+  try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {}
+}
+$('tourNext').addEventListener('click', () => tourGo(tourI + 1));
+$('tourBack').addEventListener('click', () => tourGo(tourI - 1));
+$('tourSkip').addEventListener('click', tourEnd);
+$('guideB').addEventListener('click', () => tourGo(0));
+addEventListener('resize', tourPlace);
+addEventListener('scroll', tourPlace, true);
+addEventListener('keydown', e => { if (tourI >= 0 && e.key === 'Escape') tourEnd(); });
+let seen = false;
+try { seen = !!localStorage.getItem(TOUR_KEY); } catch (e) {}
+if (!EMBED && !seen) setTimeout(() => tourGo(0), 400);

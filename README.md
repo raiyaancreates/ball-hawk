@@ -4,10 +4,12 @@
 
 Build American football playbooks, borrow from famous college schemes, scout real college teams, and simulate plays against defenses, game situations and hundreds of reps. Everything runs in the browser; there is no server and no build step.
 
+First visit? A short guided tour opens on its own and walks through each section. Reopen it any time from **? Guide** at the top.
+
 ## Playbook
 
 - **Templates:** start a playbook from Air Raid, Spread RPO, Pro-style, Flexbone option, a 4-2-5 defense, a 3-4 pressure defense or a blank page, or combine several.
-- **Editor:** pick a formation or front, drag players (their routes move with them), give receivers a route from the route tree (go, slant, out, curl, post, corner, dig, mesh, wheel and more) or draw a custom one point by point. Set route ends (keep running, sit down, block), the ball carrier, and the QB's read order. Defenders get a zone, a man assignment, a rush or a spy, or a whole coverage preset at once. Flip, undo and redo.
+- **Editor:** pick a formation or front, drag players (their routes move with them; offense stays behind the line of scrimmage and defense in front of it), give receivers a route from the route tree (go, slant, out, curl, post, corner, dig, mesh, wheel and more) or draw a custom one point by point. Set route ends (keep running, sit down, block), the ball carrier, and the QB's read order. Defenders get a zone, a man assignment, a rush or a spy, or a whole coverage preset at once. Flip, undo and redo.
 - **Keeping it:** playbooks are saved in your browser. Export and Import move them as JSON files.
 
 ## Scheme library
@@ -16,7 +18,7 @@ Build American football playbooks, borrow from famous college schemes, scout rea
 
 ## Lab
 
-Pick an offensive play and a defensive call and watch them run against each other: separation rings on every receiver, the QB's progression, pressure, the throw, the catch, and the run after it until someone makes the tackle. Then:
+Pick an offensive play and a defensive call and watch them run against each other: separation rings on every receiver, the QB's progression, pressure, the throw, the catch, and the run after it until someone makes the tackle. The camera follows the ball, and a dashed ring marks where a thrown ball will come down. Then:
 
 - **Run 500 reps:** success rate, yards per play, completion, explosive, sack and interception rates and a yards histogram.
 - **Game-plan card:** compare 2 to 4 defensive calls against one play (or 2 to 4 plays against one call), 500 reps each, on what coaches ask about: success rate, explosive plays (20+ yards), pressure, sacks, interceptions, busts (a 10+ yard catch with nobody within 4 yards, or a 15+ yard run), yards per play and the top 10% of outcomes. Each call lists its worst reps; click one to watch that exact rep, paused just before the throw.

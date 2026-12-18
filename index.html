@@ -18,8 +18,16 @@
     <button role="tab" data-tab="sit" aria-selected="false">Game situation</button>
     <button role="tab" data-tab="scout" aria-selected="false">Scouting</button>
   </nav>
+  <button id="guideB" class="guideb" title="A quick tour of the site">? Guide</button>
   <a id="full" href="./" target="_blank" rel="noopener">Open Gridiron Lab ↗</a>
 </header>
+<div id="tourDim" class="tourdim" hidden></div>
+<div id="tourCard" class="tourcard" role="dialog" aria-modal="false" aria-labelledby="tourT" hidden>
+  <div class="tourstep" id="tourN"></div>
+  <h2 id="tourT"></h2>
+  <p id="tourP"></p>
+  <div class="row"><button id="tourSkip">Skip tour</button><span class="sp"></span><button id="tourBack">Back</button><button class="pri" id="tourNext">Next</button></div>
+</div>
 
 <!-- ===================== PLAYBOOK ===================== -->
 <main class="pane book" id="tab-book" role="tabpanel">
