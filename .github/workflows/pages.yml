@@ -38,6 +38,8 @@ jobs:
         env:
           CFBD_KEY: ${{ secrets.CFBD_KEY }}
         run: node tools/build-scout.mjs 3
+      - name: Version scripts and styles
+        run: node tools/stamp.mjs ${{ github.sha }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

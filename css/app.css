@@ -174,3 +174,14 @@ tr.best td{background:#13261d}
 .tourcard .row{display:flex;gap:8px;align-items:center}
 .tourcard .sp{flex:1}
 .tourstep{font-size:12px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+/* side by side */
+.multipick{margin:8px 10px}
+.multipick .lab{width:100%}
+.labgrid{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:6px;padding:6px;background:#0b0f0c}
+.labgrid .cvwrap canvas{display:block;width:100%;aspect-ratio:3/4;max-height:66vh}
+.labgrid.n4 .cvwrap canvas{aspect-ratio:16/11;max-height:36vh}
+.labgrid.n2 .cvwrap canvas{aspect-ratio:4/5}
+.mhead{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 2px;font-size:13px}
+.mres{font-size:12px;font-weight:700}
+.mres.good{color:#bfe9d3}.mres.bad{color:#ffc4c4}
+.embed #lMulti,.embed #lWhole{display:none!important}

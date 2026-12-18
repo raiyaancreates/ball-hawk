@@ -239,7 +239,12 @@ export function simulate(O, D0, opt = {}) {
       ax = clamp(q.x, 1, FW - 1); ay = q.y;
     }
     let w = 1e9;
-    for (const d of cover) w = Math.min(w, Math.hypot(d.x - ax, d.y - ay) - d.speed * 0.95 * Math.max(0, T - 0.32));
+    for (const d of cover) {
+      // a defender moving away from the spot has to stop and turn before he can close on it
+      const k = Math.hypot(ax - d.x, ay - d.y) || 1, away = -((d.vx || 0) * (ax - d.x) + (d.vy || 0) * (ay - d.y)) / k;
+      const tStop = Math.max(0, away) / (d.acc || 9), drift = Math.max(0, away) ** 2 / (2 * (d.acc || 9));
+      w = Math.min(w, k + drift - d.speed * 0.95 * Math.max(0, T - 0.32 - tStop));
+    }
     return { ax, ay, T, w };
   };
   const sepOf = e => { let m = 1e9; for (const d of cover) { const k = dist(d, e); if (k < m) m = k; } return m; };
@@ -411,7 +416,11 @@ export function simulate(O, D0, opt = {}) {
         // stay deeper than the deepest threat in his area; with two vertical threats, split them
         const thr = elig.filter(e => e.y > ly - 10 && Math.abs(e.x - lx) < Z.r * 1.5).sort((a, b) => b.y - a.y);
         // bail to the landmark's depth at the snap, then keep a cushion over the deepest threat
-        if (thr.length >= 2) { tx = lx + 0.85 * ((thr[0].x + thr[1].x) / 2 - lx); ty = Math.max(ly, thr[0].y + 4); vb = thr[0].vel; }
+        // an outside-third defender stays over the outermost vertical in his third; only the middle and half-field safeties split two
+        if (thr.length >= 2 && (d.as.z === 'deepL3' || d.as.z === 'deepR3')) {
+          const o = thr.slice(0, 2).sort((p, q) => Math.abs(p.x - lx) - Math.abs(q.x - lx))[0];
+          tx = lx + 0.75 * (o.x - lx); ty = Math.max(ly, o.y + 4); vb = o.vel;
+        } else if (thr.length >= 2) { tx = lx + 0.85 * ((thr[0].x + thr[1].x) / 2 - lx); ty = Math.max(ly, thr[0].y + 4); vb = thr[0].vel; }
         else if (thr.length) { tx = lx + 0.75 * (thr[0].x - lx); ty = Math.max(ly, thr[0].y + 4); vb = thr[0].vel; }
         // depth first: a deep defender still short of his depth gets there before working sideways
         if (d.y < ty - 2) tx = d.x + clamp(tx - d.x, -1.5, 1.5);
@@ -420,8 +429,8 @@ export function simulate(O, D0, opt = {}) {
         for (const e of elig) { const k = Math.hypot(e.x - lx, e.y - ly); if (k < bd) { bd = k; thr = e; } }
         if (thr) {
           tx = lx + 0.7 * (thr.x - lx);
-          // a vertical route through his area gets carried (walled) to about 8 yards past his landmark
-          ty = thr.vy > 3 && thr.y > ly - 2 ? Math.min(ly + 8, thr.y + 0.5) : Math.min(ly + 3, ly + 0.7 * (thr.y - ly));
+          // a vertical route through his area gets carried (walled) a few yards past his landmark, then handed off
+          ty = thr.vy > 3 && thr.y > ly - 2 ? Math.min(ly + 4, thr.y + 0.5) : Math.min(ly + 3, ly + 0.7 * (thr.y - ly));
           vb = thr.vel * 0.7;
         }
       }
