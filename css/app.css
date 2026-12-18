@@ -163,3 +163,14 @@ tr.best td{background:#13261d}
 
 #ownKey summary{cursor:pointer;color:var(--mute)}
 #ownKey[open] summary{margin-bottom:8px}
+/* first-visit tour */
+.guideb{background:none;border-color:var(--line);color:var(--mute);margin-left:8px}
+.embed .guideb,.embed .tourdim,.embed .tourcard{display:none!important}
+.tourdim{position:fixed;z-index:50;border-radius:10px;box-shadow:0 0 0 9999px rgba(4,6,8,.62);outline:2px solid var(--acc);pointer-events:none;transition:all .2s ease}
+.tourdim.none{outline:none;left:50%;top:50%;width:0;height:0}
+.tourcard{position:fixed;z-index:51;width:min(380px,calc(100vw - 24px));background:var(--panel);border:1px solid #3b434d;border-radius:12px;padding:16px 18px 14px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.tourcard h2{margin:2px 0 8px;font-size:17px}
+.tourcard p{margin:0 0 14px;color:#cfd5da}
+.tourcard .row{display:flex;gap:8px;align-items:center}
+.tourcard .sp{flex:1}
+.tourstep{font-size:12px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
