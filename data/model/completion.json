@@ -365,17 +365,17 @@
   },
   {
    "model": "Hand-tuned simulator rules",
-   "brier": 0.2338,
-   "logloss": 0.6664,
-   "auc": 0.543,
-   "ece": 0.1164
+   "brier": 0.2314,
+   "logloss": 0.6608,
+   "auc": 0.544,
+   "ece": 0.1074
   },
   {
    "model": "Data-calibrated simulator",
    "brier": 0.212,
-   "logloss": 0.6292,
+   "logloss": 0.6291,
    "auc": 0.673,
-   "ece": 0.0691
+   "ece": 0.068
   },
   {
    "model": "Logistic regression (depth spline, side, hit)",
@@ -440,14 +440,14 @@
    "hit": 1,
    "real": 0.41,
    "n": 310,
-   "sim": 0.706
+   "sim": 0.735
   },
   {
    "depth": "10-14",
    "hit": 0,
    "real": 0.564,
    "n": 1907,
-   "sim": 0.522
+   "sim": 0.53
   },
   {
    "depth": "10-14",
@@ -475,28 +475,28 @@
    "hit": 0,
    "real": 0.402,
    "n": 1035,
-   "sim": 0.804
+   "sim": 0.785
   },
   {
    "depth": "20-29",
    "hit": 1,
    "real": 0.253,
    "n": 158,
-   "sim": 0.7
+   "sim": 0.75
   },
   {
    "depth": "30+",
    "hit": 0,
    "real": 0.309,
    "n": 609,
-   "sim": 0.628
+   "sim": 0.537
   },
   {
    "depth": "30+",
    "hit": 1,
    "real": 0.226,
    "n": 106,
-   "sim": 0.613
+   "sim": 0.577
   }
  ],
  "sim_offsets": [
@@ -505,28 +505,28 @@
    -1.2
   ],
   [
-   -1.277,
-   -3.683
+   -1.247,
+   -3.716
   ],
   [
-   -2.437,
-   -2.597
+   -2.335,
+   -2.427
   ],
   [
-   0.278,
-   -0.209
+   0.153,
+   -1.114
   ],
   [
    -1.498,
    -1.116
   ],
   [
-   -1.46,
-   -1.944
+   -1.37,
+   -1.611
   ],
   [
-   -1.616,
-   -1.156
+   -1.266,
+   -0.998
   ]
  ],
  "sim_fit": {
@@ -562,14 +562,14 @@
     "n": 1640,
     "model": 0.7,
     "calibrated": 0.715,
-    "handTuned": 0.793
+    "handTuned": 0.795
    },
    {
     "depth": "5-9",
     "pressured": 1,
     "n": 240,
     "model": 0.581,
-    "calibrated": 0.6,
+    "calibrated": 0.583,
     "handTuned": 0.767
    },
    {
@@ -577,16 +577,16 @@
     "pressured": 0,
     "n": 552,
     "model": 0.631,
-    "calibrated": 0.572,
-    "handTuned": 0.486
+    "calibrated": 0.565,
+    "handTuned": 0.5
    },
    {
     "depth": "10-14",
     "pressured": 1,
     "n": 112,
     "model": 0.529,
-    "calibrated": 0.5,
-    "handTuned": 0.321
+    "calibrated": 0.536,
+    "handTuned": 0.429
    },
    {
     "depth": "15-19",
@@ -609,15 +609,15 @@
     "pressured": 0,
     "n": 1548,
     "model": 0.374,
-    "calibrated": 0.375,
-    "handTuned": 0.739
+    "calibrated": 0.38,
+    "handTuned": 0.718
    },
    {
     "depth": "20-29",
     "pressured": 1,
     "n": 80,
     "model": 0.291,
-    "calibrated": 0.3,
+    "calibrated": 0.25,
     "handTuned": 0.8
    },
    {
@@ -626,26 +626,26 @@
     "n": 1872,
     "model": 0.307,
     "calibrated": 0.308,
-    "handTuned": 0.741
+    "handTuned": 0.671
    },
    {
     "depth": "30+",
     "pressured": 1,
     "n": 500,
     "model": 0.246,
-    "calibrated": 0.24,
-    "handTuned": 0.744
+    "calibrated": 0.248,
+    "handTuned": 0.648
    }
   ],
   "overall": {
    "handTuned": {
-    "comp": 0.715,
-    "int": 0.015,
+    "comp": 0.698,
+    "int": 0.024,
     "sack": 0.091
    },
    "calibrated": {
     "comp": 0.566,
-    "int": 0.017,
+    "int": 0.025,
     "sack": 0.091
    }
   }
