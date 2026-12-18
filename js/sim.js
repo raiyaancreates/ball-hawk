@@ -129,15 +129,19 @@ export function simulate(O, D0, opt = {}) {
   const ballP = O.players.find(p => p.pos === 'C') || { x: MID };
   const ballX = ballP.x, shift = ballX - MID;
   const off = O.players.map(p => {
-    const role = OL_POS.has(p.pos) ? 'ol' : p.pos === 'QB' ? 'qb' : p.route?.end === 'block' ? 'blk' : 'elig';
+    // on a pass, a back or receiver with no route drawn stays in to protect rather than standing still as a target
+    const role = OL_POS.has(p.pos) ? 'ol' : p.pos === 'QB' ? 'qb' : p.route?.end === 'block' || (O.kind === 'pass' && !p.route?.pts?.length) ? 'blk' : 'elig';
     const a = { p, pos: p.pos, x: p.x, y: p.y, vx: 0, vy: 0, role, s: 0, vel: 0, hist: [] };
     a.speed = (role === 'ol' ? 4.2 : O_SPEED[p.pos] || 7) * (1 + gauss(R) * 0.035 * V);
     a.back = p.y <= -3.5 || p.pos === 'RB' || p.pos === 'FB';
     if (p.route?.pts?.length) {
-      a.path = mkPath([[p.x, p.y], ...p.route.pts]);
+      // drop repeated points (a double-click can leave one): a zero-length last leg would leave the receiver standing at the end of his route
+      const P = [[p.x, p.y]]; for (const q of p.route.pts) if (Math.hypot(q[0] - P.at(-1)[0], q[1] - P.at(-1)[1]) > 0.3) P.push(q);
+      if (P.length === 1) P.push(p.route.pts.at(-1));
+      a.path = mkPath(P);
       a.end = p.route.end;
       // how far down the route before the QB looks at him: just past its last break, or partway up a straight route
-      { const P = [[p.x, p.y], ...p.route.pts]; let lb = 0; for (let i = 1; i < P.length - 1; i++) lb += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+      { let lb = 0; for (let i = 1; i < P.length - 1; i++) lb += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
         a.brk = P.length > 2 ? Math.max(2.5, Math.min(lb - 2.5, a.path.len * 0.8)) /* throws with anticipation, ahead of the break */ : Math.min(10, a.path.len * 0.5);
         a.brkEnd = P.length > 2 ? Math.min(lb + 3, a.path.len) : a.brk + 4; } // he stays on the read until the receiver is out of the break
       // keep running past the end of an arrow route, in the direction of its last leg (not when it comes back toward the line)

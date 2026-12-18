@@ -176,7 +176,9 @@ cvEd.addEventListener('pointerdown', e => {
       E.draft = [];
     }
     if (!E.draft.length && h && h.id === E.sel) return;
-    E.draft.push([clamp(snap(fx), 0.5, FW - 0.5), snap(fy)]);
+    // clicking the same spot twice (as a double-click to finish does) adds no new point
+    const pt = [clamp(snap(fx), 0.5, FW - 0.5), snap(fy)], last = E.draft.at(-1);
+    if (!last || Math.hypot(pt[0] - last[0], pt[1] - last[1]) > 0.3) E.draft.push(pt);
     hint(); drawEd();
     return;
   }
@@ -204,7 +206,7 @@ function finishDraft() {
   else { E.draft = null; drawEd(); }
   hint();
 }
-cvEd.addEventListener('dblclick', e => { if (E.draft) { E.draft.pop(); finishDraft(); } });
+cvEd.addEventListener('dblclick', e => { if (E.draft) finishDraft(); });
 function drawEd() {
   if (!EV.W) return;
   const p = cur();
@@ -254,7 +256,7 @@ function renderInsp() {
   // reads
   const elig = p.players.filter(o => !OL_POS.has(o.pos) && o.pos !== 'QB' && o.route && o.route.end !== 'block');
   p.reads = (p.reads || []).filter(id => elig.some(o => o.id === id));
-  $('reads').innerHTML = p.reads.map((id, i) => { const o = p.players.find(x => x.id === id); return `<li><span>${esc(o.pos)} · ${esc(o.route?.name || '')}</span><button data-r="up" data-i="${i}" aria-label="Move up">↑</button><button data-r="dn" data-i="${i}" aria-label="Move down">↓</button><button data-r="rm" data-i="${i}" aria-label="Remove">✕</button></li>`; }).join('') || '<li class="mute small">No reads set: the QB scans every receiver in order.</li>';
+  $('reads').innerHTML = p.reads.map((id, i) => { const o = p.players.find(x => x.id === id); return `<li><span>${esc(o.pos)} · ${esc(o.route?.name || '')}</span><button data-r="up" data-i="${i}" aria-label="Move up">↑</button><button data-r="dn" data-i="${i}" aria-label="Move down">↓</button><button data-r="rm" data-i="${i}" aria-label="Remove">✕</button></li>`; }).join('') || '<li class="mute small">No reads set: the QB scans every receiver in order. Players with no route stay in to block.</li>';
   $('addRead').innerHTML = '<option value="">Add a read…</option>' + elig.filter(o => !p.reads.includes(o.id)).map(o => `<option value="${esc(o.id)}">${esc(o.pos)} · ${esc(o.route?.name || '')}</option>`).join('');
   hint();
 }
