@@ -120,6 +120,15 @@
       <label class="chk"><input type="checkbox" id="lTrail" checked> Trails</label>
     </div>
   </section>
+  <section class="box gp">
+    <div class="ph"><span class="lab" id="gpTitle">Game-plan card</span>
+      <span class="row tight"><span class="seg" role="group" aria-label="What to compare"><button data-gpm="D" aria-pressed="true">Compare defenses</button><button data-gpm="O" aria-pressed="false">Compare plays</button></span><button class="pri" id="gpB">Run 500 reps each</button></span></div>
+    <div class="pb">
+      <p class="small mute" id="gpHelp"></p>
+      <div class="gppick" id="gpPick"></div>
+      <div id="gpBox"></div>
+    </div>
+  </section>
   <aside class="side">
     <section class="box"><div class="ph"><span class="lab">This rep</span></div><div class="pb" id="repBox"></div></section>
     <section class="box">
@@ -163,14 +172,23 @@
 <!-- ===================== SCOUTING ===================== -->
 <main class="pane scout" id="tab-scout" role="tabpanel" hidden>
   <section class="box">
-    <div class="ph"><span class="lab">Data source</span></div>
-    <div class="pb sitform">
-      <label class="wide"><span class="lab">CollegeFootballData API key</span><input id="cKey" type="password" autocomplete="off" placeholder="Paste your free key"></label>
-      <label><span class="lab">Season</span><select id="cYear"></select></label>
-      <label class="wide"><span class="lab">Team</span><input id="cTeam" list="cTeams" placeholder="Load teams, then pick one"><datalist id="cTeams"></datalist></label>
-      <div class="row"><button id="cTeamsB">Load teams</button><button class="pri" id="cLoad">Scout team</button><button id="cForget">Forget key</button></div>
+    <div class="ph"><span class="lab">Every FBS team</span></div>
+    <div class="pb sitform" id="bWrap">
+      <label><span class="lab">Season</span><select id="bYear"></select></label>
+      <label class="wide"><span class="lab">Team</span><select id="bTeam"></select></label>
+      <div class="row"><button class="pri" id="bLoad">Show tendencies</button></div>
     </div>
-    <p class="pb mute small">Play-by-play data comes from <a href="https://collegefootballdata.com" target="_blank" rel="noopener">CollegeFootballData.com</a>. Get a free key at <a href="https://collegefootballdata.com/key" target="_blank" rel="noopener">collegefootballdata.com/key</a>. The key is saved only in this browser and is sent only to api.collegefootballdata.com.</p>
+    <p class="pb mute small" id="bNote">Loading built-in data…</p>
+    <details class="pb" id="ownKey">
+      <summary class="small">Use your own CollegeFootballData key (other seasons, the freshest data)</summary>
+      <div class="sitform">
+        <label class="wide"><span class="lab">CollegeFootballData API key</span><input id="cKey" type="password" autocomplete="off" placeholder="Paste your free key"></label>
+        <label><span class="lab">Season</span><select id="cYear"></select></label>
+        <label class="wide"><span class="lab">Team</span><input id="cTeam" list="cTeams" placeholder="Load teams, then pick one"><datalist id="cTeams"></datalist></label>
+        <div class="row"><button id="cTeamsB">Load teams</button><button class="pri" id="cLoad">Scout team</button><button id="cForget">Forget key</button></div>
+      </div>
+      <p class="mute small">Get a free key at <a href="https://collegefootballdata.com/key" target="_blank" rel="noopener">collegefootballdata.com/key</a>. It is saved only in this browser and is sent only to api.collegefootballdata.com.</p>
+    </details>
     <p class="msg" id="cMsg" role="status" hidden></p>
     <div class="prog" id="cProg" hidden><i></i></div>
     <div class="ph"><span class="lab">Scouted teams</span></div>
@@ -179,7 +197,7 @@
   <section class="box">
     <div class="ph"><span class="lab" id="cTitle">Tendencies</span>
       <div class="seg" role="group" aria-label="Side of the ball"><button data-cside="off" aria-pressed="true">On offense</button><button data-cside="def" aria-pressed="false">On defense</button></div></div>
-    <div class="pb" id="cOut"><p class="mute">Scout a team to see how often it runs and passes by down and distance, how well it does, and what it gives up on defense.</p></div>
+    <div class="pb" id="cOut"><p class="mute">Pick a team to see how often it runs and passes by down and distance, how well it does, and what it gives up on defense.</p></div>
   </section>
 </main>
 

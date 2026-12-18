@@ -42,7 +42,26 @@ export function bucketsOf(down, dist, ytg, period, secs) {
 export const classify = t => /rush/i.test(t || '') ? 'run' : /pass|sack|interception/i.test(t || '') ? 'pass' : null;
 const blank = () => Object.fromEntries(BUCKETS.map(([k]) => [k, { n: 0, pass: 0, run: 0, yds: 0, passYds: 0, runYds: 0, succ: 0, expl: 0 }]));
 
-export async function scoutTeam(team, year, key, progress, signal) {
+export const blankTeam = (team, year) => ({ team, year, fetched: new Date().toISOString(), games: 0, plays: 0, off: blank(), def: blank() });
+// Add one play-by-play row to a team's tendencies, if the team was on the field.
+export function tally(out, p, games) {
+  const kind = classify(p.playType);
+  if (!kind || !p.down || p.down > 4) return;
+  const side = p.offense === out.team ? 'off' : p.defense === out.team ? 'def' : null;
+  if (!side) return;
+  games?.add(p.gameId);
+  const y = Number(p.yardsGained) || 0, ytg = Number(p.yardsToGoal) || 50, dist = Number(p.distance) || 10;
+  const secs = (p.clock?.minutes ?? 15) * 60 + (p.clock?.seconds ?? 0);
+  const succ = successOf(y, { down: p.down, dist, ytg });
+  for (const b of bucketsOf(p.down, dist, ytg, p.period, secs)) {
+    const a = out[side][b];
+    a.n++; a[kind]++; a.yds += y; a[kind + 'Yds'] += y;
+    if (succ) a.succ++;
+    if (y >= (kind === 'run' ? 10 : 15)) a.expl++;
+  }
+  if (side === 'off') out.plays++;
+}
+export async function seasonWeeks(year, key, signal) {
   const cal = await api(`/calendar?year=${year}`, key, signal);
   const seen = new Set(), weeks = [];
   for (const w of cal) {
@@ -50,28 +69,18 @@ export async function scoutTeam(team, year, key, progress, signal) {
     const id = w.seasonType + w.week;
     if (!seen.has(id)) { seen.add(id); weeks.push(w); }
   }
-  const out = { team, year, fetched: new Date().toISOString(), games: 0, plays: 0, off: blank(), def: blank() };
+  return weeks;
+}
+export { api };
+
+export async function scoutTeam(team, year, key, progress, signal) {
+  const weeks = await seasonWeeks(year, key, signal);
+  const out = blankTeam(team, year);
   const games = new Set();
   let done = 0;
   const one = async w => {
     const plays = await api(`/plays?year=${year}&week=${w.week}&seasonType=${w.seasonType}&team=${encodeURIComponent(team)}`, key, signal);
-    for (const p of plays) {
-      const kind = classify(p.playType);
-      if (!kind || !p.down || p.down > 4) continue;
-      const side = p.offense === team ? 'off' : p.defense === team ? 'def' : null;
-      if (!side) continue;
-      games.add(p.gameId);
-      const y = Number(p.yardsGained) || 0, ytg = Number(p.yardsToGoal) || 50, dist = Number(p.distance) || 10;
-      const secs = (p.clock?.minutes ?? 15) * 60 + (p.clock?.seconds ?? 0);
-      const succ = successOf(y, { down: p.down, dist, ytg });
-      for (const b of bucketsOf(p.down, dist, ytg, p.period, secs)) {
-        const a = out[side][b];
-        a.n++; a[kind]++; a.yds += y; a[kind + 'Yds'] += y;
-        if (succ) a.succ++;
-        if (y >= (kind === 'run' ? 10 : 15)) a.expl++;
-      }
-      if (side === 'off') out.plays++;
-    }
+    for (const p of plays) tally(out, p, games);
     progress(++done / weeks.length);
   };
   // a few requests at a time, to stay friendly to the free API

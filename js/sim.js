@@ -305,11 +305,13 @@ export function simulate(O, D0, opt = {}) {
         phase = 'yac'; holder = target; catchY = land.y; holder.x = land.x; holder.y = land.y;
         let n = 1e9, over = false;
         for (const d of def) { n = Math.min(n, dist(d, land)); if (d.y > land.y + 2 && Math.abs(d.x - land.x) < 12) over = true; }
+        res.openBy = +n.toFixed(1);
         yac = Math.max(0, n + (trailing ? 2 : 0) - 1) * 1.25 + expo(R, 1.4);
         if (!over && n > 3.5 && R() < 0.55) yac += expo(R, 18);
         yac = Math.min(yac, sit.ytg - catchY);
         ev(t, `Caught by ${target.pos}`);
-      } else { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Broken up, intended for ${target.pos}`; ev(t, 'Pass broken up'); done = t; }
+      } else if (dd < 2.5) { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Broken up, intended for ${target.pos}`; ev(t, 'Pass broken up'); done = t; }
+      else { phase = 'over'; res.outcome = 'incomplete'; res.yards = 0; res.text = `Incomplete to ${target.pos}: dropped`; ev(t, 'Dropped'); done = t; }
     } else if (phase === 'yac' && holder.y >= catchY + yac - 0.05) {
       phase = 'over'; done = t; res.outcome = 'complete'; res.yac = Math.round(yac); res.yards = Math.round(catchY + yac);
       res.text = `Complete to ${holder.pos} for ${res.yards} yd` + (res.yards >= sit.ytg ? ', touchdown' : '');
@@ -333,16 +335,26 @@ export function simulate(O, D0, opt = {}) {
   if (!res.outcome) { res.outcome = 'incomplete'; res.yards = 0; res.text = 'Play ran out of time'; }
   res.success = successOf(res.yards, sit);
   res.td = res.yards >= sit.ytg && res.outcome !== 'int';
+  res.pressured = pressured || res.outcome === 'sack' || res.events.some(e => e.text === 'Hot throw');
+  // a bust: a 10+ yard catch with nobody within 4 yards, or a run nobody fits (15+ yards)
+  res.bust = res.outcome === 'complete' && (res.openBy ?? 0) >= 4 && res.yards >= 10 || res.kind === 'run' && res.yards >= 15;
+  // the moment a coach wants to see: just before the throw, or the handoff
+  const key = res.events.find(e => /^Throws|^Hot throw|^Sack|^Handoff/.test(e.text)) || res.events[0];
+  res.keyT = key ? Math.max(0, key.t - 0.5) : 0;
   if (rec) { res.frames = frames; res.elig = elig.map(e => off.indexOf(e)); res.man = def.map(d => d.man ? off.indexOf(d.man) : -1); res.T = t; }
   return res;
 }
 
 // Many reps with randomness in speed, reactions, blocking and accuracy.
 export function odds(O, D, n = 400, sit, seed = 7) {
-  const R = rng(seed), out = { n, yards: [], comp: 0, att: 0, sack: 0, int: 0, succ: 0, expl: 0, td: 0, runs: 0, targets: {}, decisions: { run: 0, pass: 0 } };
+  const R = rng(seed), out = { n, reps: [], press: 0, bust: 0, big: 0, yards: [], comp: 0, att: 0, sack: 0, int: 0, succ: 0, expl: 0, td: 0, runs: 0, targets: {}, decisions: { run: 0, pass: 0 } };
   for (let i = 0; i < n; i++) {
-    const r = simulate(O, D, { rng: rng((R() * 4294967296) >>> 0), sit, tail: 0 });
+    const sd = (R() * 4294967296) >>> 0, r = simulate(O, D, { rng: rng(sd), sit, tail: 0 });
     out.yards.push(r.yards);
+    out.reps.push({ seed: sd, yards: r.yards, outcome: r.outcome, bust: r.bust, keyT: r.keyT });
+    if (r.pressured) out.press++;
+    if (r.bust) out.bust++;
+    if (r.yards >= 20) out.big++;
     if (r.kind === 'run') out.runs++; else out.att += r.outcome === 'sack' ? 0 : 1;
     if (O.kind === 'rpo') out.decisions[r.kind]++;
     if (r.outcome === 'complete') out.comp++;
@@ -354,6 +366,8 @@ export function odds(O, D, n = 400, sit, seed = 7) {
     if (r.td) out.td++;
   }
   out.avg = out.yards.reduce((a, b) => a + b, 0) / n;
+  const sorted = out.yards.slice().sort((a, b) => a - b);
+  out.p90 = sorted[Math.floor(n * 0.9)];
   out.pct = k => out[k] / n;
   return out;
 }
