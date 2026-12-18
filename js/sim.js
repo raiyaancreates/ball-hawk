@@ -87,7 +87,7 @@ function followPath(a, dt) {
   }
   const look = along(P, a.s + 0.9);
   if (a.end === 'sit' && a.s >= P.len - 0.05) { move(a, P.pts[P.pts.length - 1][0], P.pts[P.pts.length - 1][1], 2, dt); return; }
-  move(a, look.x, look.y, vmax, dt, a.s > P.len - 1);
+  move(a, clamp(look.x, 1, FW - 1), look.y, vmax, dt, a.s > P.len - 1); // stay a yard inside the sideline
   if (dist(a, q) < 1.4) a.s = Math.min(P.len, a.s + a.vel * dt);
 }
 function step(a, tx, ty, v, dt) {
@@ -201,7 +201,7 @@ export function simulate(O, D0, opt = {}) {
     for (const [, b, r] of pairs) {
       if (b.on || !free.has(r)) continue;
       free.delete(r); r.blocker = b; b.on = r;
-      r.win = (r.pos === 'E' || r.pos === 'O' ? 2.75 : r.pos === 'T' || r.pos === 'N' ? 3.15 : 2.95) + gauss(R) * 0.8 * V;
+      r.win = (r.pos === 'E' || r.pos === 'O' ? 2.9 : r.pos === 'T' || r.pos === 'N' ? 3.3 : 3.1) + gauss(R) * 0.8 * V;
     }
     res.rushers = rushers.length; res.protectors = blockers.length; res.free = free.size;
     hot = free.size > 0;
@@ -245,7 +245,7 @@ export function simulate(O, D0, opt = {}) {
   let readIdx = 0, target = null, throwT = 0, land = null, arrive = 0, catchY = 0, pressured = false, carrierNow = null;
 
   // ---------- blocking ----------
-  const engage = (b, d, until) => { b.eng = d; d.eng = b; d.shed = until; };
+  const engage = (b, d, until) => { b.eng = d; d.eng = b; d.shed = until; d.gapX = d.x; };
   const release = d => { const b = d.eng; if (b) { b.eng = null; b.cool = t + 0.45; } d.eng = null; };
   const ballSpot = () => carrierNow || qb;
   // how long a run block holds: usually long enough, now and then the defender wins at once
@@ -333,8 +333,15 @@ export function simulate(O, D0, opt = {}) {
     // ----- offense -----
     for (const a of off) {
       a.hist.push([a.x, a.y]);
+      if (phase === 'over') { moveVel(a, 0, 0, a.speed, dt); continue; }
       if (a === carrierNow && phase !== 'over') { carry(a); continue; }
-      if (a === target && phase === 'air') { move(a, land.x, land.y, a.speed, dt); continue; }
+      if (a === target && phase === 'air') {
+        const dx = land.x - a.x, dy = land.y - a.y, k = Math.hypot(dx, dy), left = Math.max(arrive - t, dt);
+        const behind = a.vel > 1 && (dx * a.vx + dy * a.vy) / a.vel < 0;
+        if (behind) moveVel(a, a.vx * 0.5, a.vy * 0.5, a.speed, dt); // throttle down and let it come to him
+        else move(a, land.x, land.y, Math.min(a.speed, k / left + 0.5), dt, false);
+        continue;
+      }
       if (a === qb && kind === 'pass') {
         if (phase === 'over' || phase === 'yac') { move(a, a.x, a.y, 0, dt); continue; }
         if (a.path) followPath(a, dt);
@@ -355,6 +362,7 @@ export function simulate(O, D0, opt = {}) {
     }
     // ----- defense -----
     for (const d of def) {
+      if (phase === 'over') { moveVel(d, 0, 0, d.speed, dt); continue; }
       if (d.down > t) { move(d, d.x, d.y, 0, dt); continue; }
       if (t < d.react) continue;
       if (d.eng) {
@@ -362,7 +370,11 @@ export function simulate(O, D0, opt = {}) {
           if (kind === 'pass' && phase === 'snap' && d.as.t === 'rush') { if (!d.won) ev(t, `${d.pos} beats his block`); d.won = true; d.free = t + 1.5; }
           release(d);
         }
-        else { const g = ballSpot(); move(d, g.x, g.y, d.speed * (kind === 'pass' ? 0.1 : 0.18), dt); continue; }
+        else if (kind === 'pass') { const g = ballSpot(); move(d, g.x, g.y, d.speed * 0.1, dt); continue; }
+        else { // on a run he holds his gap and works upfield; he can lean a step toward the ball, no more
+          const g = ballSpot();
+          move(d, d.gapX + clamp(g.x - d.gapX, -1, 1), Math.min(d.y + 0.4, Math.max(g.y, -0.5)), d.speed * 0.18, dt); continue;
+        }
       }
       // after the throw, defenders near the landing spot or covering the target break on the ball
       if (phase === 'air' && t > throwT + 0.32 && (d.man === target || dist(d, land) < 9)) { d.onBall = true; move(d, land.x, land.y, d.speed * 0.97, dt); continue; }
@@ -370,12 +382,13 @@ export function simulate(O, D0, opt = {}) {
       if (c && (phase === 'yac' ? t > (d.yacT ??= d.onBall ? t : t + 0.12 + R() * 0.25) : t > d.readT)) {
         // deep defenders hold their ground until the runner shows he is through the line
         if (phase !== 'yac' && d.as.t === 'zone' && ZONES[d.as.z]?.deep && c.y < 1.5 && t < 1.6) { move(d, d.x, d.y, 1, dt); continue; }
+        if (DL_POS.has(d.pos) && c.y > d.y + 4 && c.vy > 2) { moveVel(d, 0, 0, d.speed, dt); continue; }
         let T = dist(d, c) / d.speed;
         for (let k = 0; k < 4; k++) T = Math.min(2.5, Math.hypot(c.x + c.vx * T - d.x, c.y + c.vy * T - d.y) / d.speed);
         move(d, clamp(c.x + c.vx * T, 0.3, FW - 0.3), c.y + c.vy * T, d.speed, dt, false);
         continue;
       }
-      if (kind === 'run' && d.as.t === 'rush') { move(d, d.x + (carrier.x - d.x) * 0.25, Math.min(d.y, 0.3) - 1.2, d.speed * 0.8, dt); continue; }
+      if (kind === 'run' && d.as.t === 'rush') { move(d, d.x, Math.min(d.y, 0.3) - 1.2, d.speed * 0.8, dt); continue; }
       if (d.as.t === 'rush') { move(d, qb.x, qb.y, d.blocker && !d.won ? 6 : Math.min(d.speed, 6.6), dt, false); continue; }
       if (d.as.t === 'spy') { move(d, qb.x, 5, d.speed, dt); continue; }
       if (d.as.t === 'man' && d.man) {

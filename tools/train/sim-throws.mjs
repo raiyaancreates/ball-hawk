@@ -12,7 +12,7 @@ const sits = [{ down: 1, dist: 10, ytg: 75 }, { down: 2, dist: 7, ytg: 55 }, { d
 for (const O of LIBRARY.filter(p => p.side === 'O' && p.kind !== 'run')) for (const D of LIBRARY.filter(p => p.side === 'D')) for (const sit of sits) for (let s = 1; s <= 30; s++) {
   const r = simulate(O, D, { seed: s * 7919 + 1, sit, tail: 0 });
   if (r.kind !== 'pass' || r.airYds == null) continue;
-  out.push([r.airYds, r.pressured ? 1 : 0, r.outcome === 'complete' ? 1 : 0, r.outcome === 'int' ? 1 : 0].join(','));
+  out.push([r.airYds, r.pressuredAtThrow ? 1 : 0, r.outcome === 'complete' ? 1 : 0, r.outcome === 'int' ? 1 : 0].join(','));
 }
 writeFileSync(outFile, out.join('\n'));
 console.log(out.length - 1, 'throws');
