@@ -1,48 +1,43 @@
-# Ball Hawk
+# Gridiron Lab
 
-**Open it:** https://raiyaanlikesbread.tech/ball-hawk/
+**Open it:** https://raiyaanlikesbread.tech/gridiron-lab/
 
-A playbook simulator for American football. Bring in your team's Hudl playbook and every play card animates on a field: pre-snap motion first, then the snap, routes, blocks and defensive movement.
+Build American football playbooks, borrow from famous college schemes, scout real college teams, and simulate plays against defenses, game situations and hundreds of reps. Everything runs in the browser; there is no server and no build step.
 
-## Getting your playbook in
+## Playbook
 
-Hudl's "Save page as" doesn't work for this: the saved page lists the installs and play IDs, but Hudl loads the play drawings separately after the page opens. Ball Hawk reads them straight from Hudl instead:
+- **Templates:** start a playbook from Air Raid, Spread RPO, Pro-style, Flexbone option, a 4-2-5 defense, a 3-4 pressure defense or a blank page, or combine several.
+- **Editor:** pick a formation or front, drag players (their routes move with them), give receivers a route from the route tree (go, slant, out, curl, post, corner, dig, mesh, wheel and more) or draw a custom one point by point. Set route ends (keep running, sit down, block), the ball carrier, and the QB's read order. Defenders get a zone, a man assignment, a rush or a spy, or a whole coverage preset at once. Flip, undo and redo.
+- **Keeping it:** playbooks are saved in your browser. Export and Import move them as JSON files.
 
-1. In Ball Hawk, click **Import from Hudl** and drag the **Send to Ball Hawk** button to your bookmarks bar.
-2. On hudl.com, open **Playbook** (the page that lists your installs).
-3. Click the bookmark.
+## Scheme library
 
-The bookmark reads every install you can see, using your own Hudl login, and opens Ball Hawk in a new tab with the plays. If the tab can't be reached, it saves `hudl-playbook.json` instead; open that with **Open file**. The data goes from the Hudl tab to the Ball Hawk tab in your browser and is never sent to a server.
+27 well-known concepts and coverages, each with a diagram, what it does, what it beats, what beats it, and the programs and coaches that made it famous (Leach's mesh, Malzahn's power read, Paul Johnson's midline, Saban's match quarters, Iowa State's 3-3-5 drop 8, and so on). These are generic diagrams of public concepts, not any team's actual playbook. Add any of them to your playbook or send them straight to the Lab.
 
-**Save as HTML** writes one file with the simulator and your playbook inside. Open it in any browser, attach it, or drop it back into Ball Hawk. It holds your plays, so share it only with your team.
+## Lab
 
-Ball Hawk remembers the last playbook in your browser. **Show samples** removes it.
+Pick an offensive play and a defensive call and watch them run against each other: live separation on every receiver, the QB's progression, pressure, the throw, the catch point and yards after the catch. Then:
 
-## What it simulates
+- **Run 500 reps:** success rate, yards per play, completion, explosive, sack and interception rates, a yards histogram and where the ball went.
+- **Matchup table:** the play against every defensive call, best matchup first.
 
-Hudl stores each play card as players (x/y position, label, symbol, color, offense or defense) and routes made of segments. Ball Hawk turns those into an animation:
+## Game situation
 
-| Hudl drawing | Simulated as |
-|---|---|
-| Squiggly segments at the start of a route | Pre-snap motion. All motion finishes exactly at the snap. |
-| Solid and dashed segments | Movement after the snap. Dashed lines are drawn dashed. |
-| Curved segments | Smooth curves through the drawn points. |
-| Block end cap (T) | A block. Linemen move at 2.8 yd/s, other blockers at 4.8 yd/s. |
-| Arrow or no end cap | A route. Skill players move at 6.8 yd/s, defenders at 6 yd/s. |
-| Zones and card notes | Shaded zones and numbered note pins on the field. |
+Set down, distance, field position, quarter, clock and score, and say whether you have the ball or are defending. Gridiron Lab weights the calls the other side is likely to use (an adjustable assumption, or real run/pass rates from scouting), simulates every call in your playbook against that mix, and ranks them by success rate, conversion rate and risk.
 
-Hudl's field is 532 px wide, so 10 px is about one yard.
+## Scouting
 
-## Viewer
+With a free [CollegeFootballData.com](https://collegefootballdata.com/key) API key, scout any FBS team's season from play-by-play data: run/pass split, yards per pass and run, success rate and explosive rate by down and distance, in the red zone, on goal to go and in the last two minutes of a half, on offense and on defense. The key stays in your browser and is sent only to api.collegefootballdata.com. Scouted teams can be picked as the opponent in Game situation.
 
-- **Play list:** your plays grouped by install and group, with a filter box.
-- **Transport:** play/pause, 0.1 s frame steps, a scrubber marked with motion, snap and end, and 0.25× to 2× speed.
-- **Overlays:** routes, zones, notes and loop can each be turned on or off.
-- **Player focus:** click a player to highlight his path and his assignment.
-- **Side panel:** the play's tags (formation, play, front, coverage), the per-position assignments and the coach notes.
+## How the simulation works
 
-Keys: Space to play or pause, ← and → to step frames, Home and End to jump, ↑ and ↓ for the previous or next play.
+It is a rule-based model, not a prediction trained on game data:
 
-`?embed` shows a compact view with the sample plays only; that's the version on raiyaanlikesbread.tech/stuff.
+- Players run their routes at position speeds, lose speed at sharp cuts and can be picked by traffic.
+- Zone defenders drop to landmarks and squeeze the nearest threat; man defenders trail their receiver a reaction time behind; rushers beat blocks after a random time, and unblocked rushers force hot throws.
+- The QB reads his progression in order, throws when the projected window at the catch point is open enough, leads the receiver along his route, and misses by more under pressure and on longer throws.
+- Catches, breakups and interceptions depend on how close the nearest defender is at the catch point; runs depend on blockers against run defenders in the box, with chances of a loss or a breakaway.
 
-It's one HTML file with no dependencies and no build step.
+Use it to compare plays and calls with each other.
+
+`?embed` shows a compact Lab that cycles through demo matchups; that's the version on raiyaanlikesbread.tech/stuff.
